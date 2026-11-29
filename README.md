@@ -27,11 +27,15 @@ Abre el enlace de arriba en el celular:
 
 Después de la primera vez funciona sin internet.
 
+## Si no ves los cambios nuevos
+Abre una sola vez https://rickypjs.github.io/JUEGO-DE-SAPO/actualizar.html : borra la copia guardada en tu aparato y abre la versión nueva. Al abrir el juego, en el menú sale abajo el número de versión.
+
 ## Archivos
 - `index.html` — el juego completo.
 - `three.min.js` — motor 3D (three.js r128).
 - `peerjs.min.js` — conexión entre jugadores (PeerJS 1.5.4).
 - `fonts/`, `fonts.css` — tipografías incluidas para uso sin conexión.
 - `manifest.webmanifest`, `sw.js`, `icon-*.png` — para instalarlo como app.
+- `actualizar.html` — borra la copia guardada y abre la versión más nueva.
 
 Ver `THIRD-PARTY-NOTICES.txt` para las licencias de los componentes de terceros.
