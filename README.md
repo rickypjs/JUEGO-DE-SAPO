@@ -7,6 +7,15 @@ Juego del sapo en 3D, hecho con three.js. Lanza argollas a la torre: agujeros de
 ## Modos de juego
 Clásico · A meta (1000 / 2000 / 4000, con opción «exacto») · La vuelta · Bingo de cajones · Contrarreloj · Duelo del sapo · Por parejas · Práctica.
 Tres dificultades: Fácil, Normal y Experto (con viento). De 1 a 4 jugadores.
+El récord de cada modo y dificultad se muestra en el menú y durante la partida.
+
+## Jugar en línea con otra persona
+1. Abre el juego → **Modos** → pestaña **En línea (2 jugadores)**.
+2. Uno pulsa **Crear sala** y comparte el código o el enlace (botón *Compartir enlace*).
+3. El otro abre el enlace, o escribe el código y pulsa **Unirme a una sala**.
+4. El anfitrión elige el modo (Clásico, A meta, La vuelta, Bingo o Duelo) y pulsa **Jugar**. Cada uno lanza en su turno desde su aparato y ve en vivo la puntería y la argolla del otro.
+
+La conexión es directa entre los dos aparatos (PeerJS); la salas se anuncian con el servidor público de PeerJS, así que hace falta internet.
 
 ## Cómo se juega
 Mantén pulsado sobre la torre y arrastra para apuntar. El pulso oscila: suelta cuando esté en el centro verde para que la argolla se desvíe menos.
@@ -21,6 +30,7 @@ Después de la primera vez funciona sin internet.
 ## Archivos
 - `index.html` — el juego completo.
 - `three.min.js` — motor 3D (three.js r128).
+- `peerjs.min.js` — conexión entre jugadores (PeerJS 1.5.4).
 - `fonts/`, `fonts.css` — tipografías incluidas para uso sin conexión.
 - `manifest.webmanifest`, `sw.js`, `icon-*.png` — para instalarlo como app.
 

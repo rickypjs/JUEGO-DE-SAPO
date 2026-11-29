@@ -98,6 +98,25 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .chk{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:.9rem;cursor:pointer}
 .chk input{width:18px;height:18px;accent-color:var(--accent)}
 .rule{margin:14px 0 0;color:var(--muted);font-weight:700;font-size:.92rem;text-wrap:pretty}
+.tabs{display:flex;width:100%;margin-bottom:12px}
+.tabs button{flex:1}
+.net{border:1.5px solid var(--line);border-radius:12px;padding:12px;margin-bottom:12px;display:grid;gap:10px;background:var(--bg)}
+.net-name{display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.net-name label{font-weight:800;font-size:.9rem}
+.net input{border:1.5px solid var(--line);background:var(--panel);color:var(--fg);border-radius:10px;padding:8px 10px;font:800 1rem var(--font-body);min-width:0}
+#netName{flex:1 1 9em}
+#netCode{width:8em;text-transform:uppercase;letter-spacing:.25em;text-align:center}
+.net-row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.net-code{display:flex;align-items:baseline;gap:10px}
+.net-lbl{font-weight:800;font-size:.75rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted)}
+#netCodeShow{font-family:var(--font-display);font-weight:400;font-size:2rem;letter-spacing:.2em}
+.net-link{margin:0;font-size:.78rem;color:var(--muted);font-weight:700;overflow-wrap:anywhere;user-select:all}
+.net-status{margin:0;font-weight:800;font-size:.9rem;color:var(--good)}
+.net-status.bad{color:var(--warn)}
+.locked{pointer-events:none;opacity:.55}
+.mode:disabled{opacity:.4;cursor:not-allowed}
+.btn:disabled{opacity:.5;cursor:not-allowed}
+.rec-line{margin-top:6px!important;color:var(--accent)!important;font-weight:800!important}
 .menu-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;margin-top:14px}
 .menu-actions .btn{padding:10px 22px;font-size:1rem}
 .over-actions{display:flex;flex-wrap:wrap;gap:8px}
@@ -145,7 +164,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
   <header class="top">
     <div>
       <h1>El Sapo</h1>
-      <p class="sub">Torre de argollas en 3D · 8 modos de juego</p>
+      <p class="sub">Torre de argollas en 3D · 8 modos · juego en línea</p>
     </div>
     <div class="tools">
       <button type="button" class="btn" id="menuBtn">Modos</button>
@@ -182,6 +201,23 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
       <div class="menu" id="menu">
         <div class="menu-card">
           <h2>Elige cómo jugar</h2>
+          <div class="seg tabs" id="tabs" role="group" aria-label="Dónde jugar">
+            <button type="button" data-tab="local" aria-pressed="true">En este aparato</button>
+            <button type="button" data-tab="online" aria-pressed="false">En línea (2 jugadores)</button>
+          </div>
+          <div class="net" id="onlinePanel" hidden>
+            <div class="net-name"><label for="netName">Tu nombre</label><input id="netName" maxlength="14" placeholder="Jugador" autocomplete="off"></div>
+            <div id="netIdle">
+              <div class="net-row"><button type="button" class="btn primary" id="netCreate">Crear sala</button></div>
+              <div class="net-row"><input id="netCode" maxlength="5" placeholder="CÓDIGO" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Código de la sala"><button type="button" class="btn" id="netJoin">Unirme a una sala</button></div>
+            </div>
+            <div id="netRoom" hidden>
+              <div class="net-code"><span class="net-lbl">Sala</span><b id="netCodeShow"></b></div>
+              <div class="net-row"><button type="button" class="btn" id="netShare">Compartir enlace</button><button type="button" class="btn" id="netLeave">Salir de la sala</button></div>
+              <p class="net-link" id="netLink"></p>
+            </div>
+            <p class="net-status" id="netStatus" role="status"></p>
+          </div>
           <div class="modes" id="modes"></div>
           <div class="opts">
             <div class="opt" id="rowN"><span>Jugadores</span><div class="seg" data-opt="n" role="group" aria-label="Jugadores"></div></div>
@@ -191,6 +227,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
             <div class="opt" id="rowBingo"><span>Objetivo</span><div class="seg" data-opt="bingo" role="group" aria-label="Objetivo del bingo"></div></div>
           </div>
           <p class="rule" id="modeRule"></p>
+          <p class="rule rec-line" id="modeRec" hidden></p>
           <div class="menu-actions"><button type="button" class="btn primary" id="play">Jugar</button></div>
         </div>
       </div>
@@ -235,6 +272,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
 </main>
 
 <script src="three.min.js"></script>
+<script src="peerjs.min.js"></script>
 <script>
 (() => {
   const $ = id => document.getElementById(id);
@@ -271,10 +309,13 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
   // ---------- estado del juego ----------
   const G = {
     phase: 'menu', players: [], cur: 0, turnLeft: 0, wind: 0, timerEnd: 0, sudden: null, winner: null, period: 1300,
-    pressing: false, pressT0: 0, sound: true, hasAim: false, pointer: { x: 0, y: 0 }
+    pressing: false, pressT0: 0, sound: true, hasAim: false, pointer: { x: 0, y: 0 }, online: null
   };
   const curP = () => G.players[G.cur];
   let audio = null;
+  // aleatorio con semilla: el viento sale igual en los dos aparatos
+  let rngS = 1;
+  function rng() { rngS = (rngS + 0x6D2B79F5) | 0; let t = Math.imul(rngS ^ (rngS >>> 15), 1 | rngS); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; }
 
   // ---------- sonido ----------
   function ensureAudio() {
@@ -316,6 +357,24 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
       default: return ['Puntos', P.score];
     }
   }
+  // récord guardado para el modo y la dificultad actuales (se muestra durante la partida y en el menú)
+  function recKey() {
+    const m = cfg.mode, dk = '-' + cfg.diff;
+    if (m === 'parejas') return 'parejas-' + cfg.rings + dk;
+    if (m === 'meta' || m === 'vuelta' || m === 'bingo') return m + '-' + (m === 'meta' ? cfg.meta + (cfg.exact ? 'x' : '') : m === 'bingo' ? cfg.bingo : '') + dk;
+    if (m === 'duelo') return 'duelo' + dk;
+    return m + (m === 'clasico' ? '-' + cfg.rings : '') + dk;
+  }
+  let recMemo = { k: '', t: '' }, recDirty = true;
+  function recLine() {
+    if (cfg.mode === 'practica') return '';
+    const k = recKey();
+    if (!recDirty && recMemo.k === k) return recMemo.t;
+    let v = null; try { const x = localStorage.getItem('sapo3d-rec-' + k); v = x == null || x === '' ? null : +x; } catch (e) {}
+    const unit = (cfg.mode === 'meta' || cfg.mode === 'vuelta' || cfg.mode === 'bingo') ? ' arg.' : cfg.mode === 'duelo' ? ' sapos' : '';
+    recMemo = { k, t: v == null || isNaN(v) ? '' : 'Récord: ' + v + unit }; recDirty = false;
+    return recMemo.t;
+  }
   function infoLine(now) {
     const P = curP(); if (!P) return '';
     let t = '';
@@ -329,6 +388,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
       case 'parejas': t = 'Pareja A ' + teamScore(0) + ' · Pareja B ' + teamScore(1); break;
       case 'practica': t = 'Trayectoria visible · sin puntos'; break;
     }
+    { const rt = recLine(); if (rt) t += ' · ' + rt; }
     if (G.wind) t += ' · Viento ' + (G.wind > 0 ? '→ ' : '← ') + Math.abs(G.wind).toFixed(1);
     return t.replace(/ · /g, '\n');
   }
@@ -371,7 +431,8 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
       $('bcard').innerHTML = g;
       $('cardT').textContent = 'Cartón de ' + P.name;
     }
-    $('hint').textContent = G.phase === 'over' ? 'Pulsa «Jugar otra vez» o «Cambiar modo».' : 'Mantén pulsado, arrastra para apuntar y suelta con el pulso en el centro.';
+    $('hint').textContent = G.phase === 'over' ? (G.online ? 'Partida terminada.' : 'Pulsa «Jugar otra vez» o «Cambiar modo».')
+      : (G.online && G.cur !== G.online.me ? 'Turno de ' + P.name + ': espera a que lance.' : 'Mantén pulsado, arrastra para apuntar y suelta con el pulso en el centro.');
   }
   function floatText(txt, x, y, cls) {
     const d = document.createElement('div');
@@ -800,6 +861,148 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
     }
   }
 
+  // ---------- juego en línea (conexión directa entre los dos aparatos con PeerJS) ----------
+  const ONLINE_MODES = ['clasico', 'meta', 'vuelta', 'bingo', 'duelo'];
+  const NET = { peer: null, conn: null, role: null, code: '', other: '', msg: '', bad: false, gen: 0, timer: null, lastRx: 0, replied: false };
+  let menuTab = 'local', confirmExit = false, remoteAim = null, rRing = null, rGoal = null, lastAimSend = 0;
+  const vTmp = new THREE.Vector3(), qTmp2 = new THREE.Quaternion();
+  const myTurn = () => !G.online || G.cur === G.online.me;
+  const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
+  const newCode = () => Array.from({ length: 5 }, () => ALPHA[Math.floor(Math.random() * ALPHA.length)]).join('');
+  const netLink = () => location.origin + location.pathname + '?sala=' + NET.code;
+  function netName() { const v = ($('netName').value || '').trim().slice(0, 14) || 'Jugador'; try { localStorage.setItem('sapo3d-name', v === 'Jugador' ? '' : v); } catch (e) {} return v; }
+  function netSend(o) { try { if (NET.conn && NET.conn.open) NET.conn.send(o); } catch (e) {} }
+  function netStatus(t, bad) { NET.msg = t; NET.bad = !!bad; if ($('netStatus')) { $('netStatus').textContent = t; $('netStatus').classList.toggle('bad', !!bad); } }
+  function netErr(err) {
+    const t = err && err.type;
+    if (t === 'network' || t === 'socket-error' || t === 'socket-closed' || t === 'server-error') return 'No se pudo llegar al servidor de salas. Revisa tu internet.';
+    if (t === 'browser-incompatible') return 'Este navegador no admite el juego en línea.';
+    if (t === 'unavailable-id') return 'Ese código ya está en uso. Prueba otra vez.';
+    return 'Error de conexión' + (t ? ' (' + t + ')' : '') + '.';
+  }
+  function netClose() {
+    NET.gen++; clearInterval(NET.timer);
+    try { if (NET.conn) NET.conn.close(); } catch (e) {}
+    try { if (NET.peer) NET.peer.destroy(); } catch (e) {}
+    NET.peer = NET.conn = NET.role = null; NET.code = NET.other = '';
+  }
+  function netHost() {
+    if (!window.Peer) return netStatus('No se pudo cargar el juego en línea. Recarga la página.', true);
+    netClose(); NET.role = 'host'; netStatus('Creando la sala…');
+    const attempt = n => {
+      const gen = NET.gen, code = newCode(); NET.code = code;
+      const peer = new Peer('sapo-' + code); NET.peer = peer;
+      peer.on('open', () => { if (gen !== NET.gen) return; netStatus('Sala lista. Pásale el código o el enlace a tu amigo y espera a que entre.'); renderMenu(); });
+      peer.on('connection', conn => { if (gen !== NET.gen) return; if (NET.conn) { conn.on('open', () => { try { conn.close(); } catch (e) {} }); return; } netAttach(conn); });
+      peer.on('disconnected', () => { try { if (gen === NET.gen) peer.reconnect(); } catch (e) {} });
+      peer.on('error', err => {
+        if (gen !== NET.gen) return;
+        if (err.type === 'unavailable-id' && n < 4) { try { peer.destroy(); } catch (e) {} attempt(n + 1); return; }
+        netClose(); netStatus(netErr(err), true); renderMenu();
+      });
+    };
+    attempt(0); renderMenu();
+  }
+  function netJoin(raw) {
+    const code = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '');
+    if (code.length < 4) return netStatus('Escribe el código de la sala.', true);
+    if (!window.Peer) return netStatus('No se pudo cargar el juego en línea. Recarga la página.', true);
+    netClose(); NET.role = 'guest'; NET.code = code; netStatus('Conectando…'); renderMenu();
+    const gen = NET.gen; let done = false;
+    const fail = t => { if (done || gen !== NET.gen) return; done = true; netClose(); netStatus(t, true); renderMenu(); };
+    const peer = new Peer(); NET.peer = peer;
+    peer.on('open', () => {
+      if (gen !== NET.gen) return;
+      const conn = peer.connect('sapo-' + code, { reliable: true, serialization: 'json' });
+      conn.on('open', () => { if (done || gen !== NET.gen) return; done = true; netAttach(conn); });
+      conn.on('error', () => fail('No se pudo conectar con esa sala.'));
+      setTimeout(() => fail('No se pudo conectar. Revisa el código o inténtalo otra vez.'), 15000);
+    });
+    peer.on('error', err => fail(err.type === 'peer-unavailable' ? 'No existe una sala con ese código.' : netErr(err)));
+  }
+  function netAttach(conn) {
+    const gen = ++NET.gen; NET.conn = conn; NET.lastRx = performance.now(); NET.replied = false;
+    const hello = () => netSend({ t: 'hello', name: netName() });
+    if (conn.open) hello(); else conn.on('open', hello);
+    conn.on('data', m => { if (gen !== NET.gen) return; NET.lastRx = performance.now(); try { netOnMsg(m); } catch (e) {} });
+    conn.on('close', () => { if (gen === NET.gen) netLost('El otro jugador salió de la partida.'); });
+    conn.on('error', () => { if (gen === NET.gen) netLost('Se perdió la conexión.'); });
+    clearInterval(NET.timer);
+    NET.timer = setInterval(() => { netSend({ t: 'ping' }); if (gen === NET.gen && performance.now() - NET.lastRx > 14000) netLost('Se perdió la conexión con el otro jugador.'); }, 3000);
+    renderMenu();
+  }
+  function netLost(text) {
+    if (!NET.role) return;
+    const playing = !!G.online && G.phase !== 'menu';
+    netClose(); G.online = null; confirmExit = false;
+    if (flight) { scene.remove(flight.ring); flight = null; }
+    if (rRing) { scene.remove(rRing); rRing = null; }
+    $('reset').hidden = false;
+    if (playing) {
+      G.phase = 'over'; hud();
+      $('overT').textContent = 'Conexión terminada'; $('rank').innerHTML = ''; $('rec').textContent = text;
+      $('again').hidden = true; $('overMenu').hidden = false; resetOverButtons(); $('over').hidden = false;
+    } else { netStatus(text, true); renderMenu(); }
+  }
+  function leaveOnline() {
+    netSend({ t: 'bye' }); netClose(); G.online = null; confirmExit = false; resetOverButtons(); $('reset').hidden = false;
+    netStatus('Saliste de la sala.'); menuTab = 'online'; openMenu();
+  }
+  function resetOverButtons() { $('overMenu').textContent = 'Cambiar modo'; }
+  function askExit() {
+    confirmExit = true;
+    $('overT').textContent = '¿Salir de la partida en línea?'; $('rank').innerHTML = ''; $('rec').textContent = 'Se acabará la partida para los dos.';
+    $('again').hidden = false; $('again').disabled = false; $('again').textContent = 'Seguir jugando';
+    $('overMenu').hidden = false; $('overMenu').textContent = 'Salir'; $('over').hidden = false;
+  }
+  const cfgOnline = () => ({ mode: cfg.mode, rings: cfg.rings, diff: cfg.diff, meta: cfg.meta, exact: cfg.exact, bingo: cfg.bingo });
+  function sendCfg() { if (NET.role === 'host') netSend({ t: 'cfg', cfg: cfgOnline() }); }
+  function startOnline() {
+    if (NET.role !== 'host' || !NET.conn || !NET.conn.open || !NET.other) return;
+    if (!ONLINE_MODES.includes(cfg.mode)) cfg.mode = 'clasico';
+    const seed = (Math.random() * 4294967296) >>> 0, names = [netName(), NET.other];
+    netSend({ t: 'start', cfg: cfgOnline(), seed, names });
+    startGame({ online: { me: 0 }, seed, names });
+  }
+  function packRingState() { return null; }
+  function netOnMsg(m) {
+    switch (m.t) {
+      case 'hello':
+        NET.other = String(m.name || 'Rival').slice(0, 14);
+        if (!NET.replied) { NET.replied = true; netSend({ t: 'hello', name: netName() }); }   // el saludo se contesta una vez, por si el primero se perdió
+        netStatus(NET.role === 'host' ? 'Conectado con ' + NET.other + '. Elige el modo y pulsa «Jugar».' : 'Conectado con ' + NET.other + '. Espera a que empiece la partida.');
+        if (NET.role === 'host') sendCfg();
+        renderMenu(); break;
+      case 'cfg': Object.assign(cfg, m.cfg); renderMenu(); break;
+      case 'start': Object.assign(cfg, m.cfg); menuTab = 'online'; startGame({ online: { me: 1 }, seed: m.seed, names: m.names }); break;
+      case 'menu': menuTab = 'online'; openMenu(); break;
+      case 'bye': netLost('El otro jugador salió de la partida.'); break;
+      case 'aim': remoteAim = m; break;
+      case 'fire':
+        if (!G.online || G.cur === G.online.me) break;
+        rRing = new THREE.Mesh(ringGeo, ringMat); rRing.castShadow = true; rRing.position.copy(P0); scene.add(rRing); rGoal = null;
+        G.phase = 'flying'; G.pressing = false; onFire(performance.now()); sfx('throw'); hud(); break;
+      case 'pos': rGoal = m; break;
+      case 'rep': {
+        const r = Object.assign({}, m.r); r.at = new THREE.Vector3().fromArray(r.at); if (r.hi >= 0) r.hole = HOLES[r.hi]; delete r.hi;
+        applyReport(r);
+        sfx(r.kind === 'miss' ? 'miss' : (r.fin || r.kind === 'hook' || r.kind === 'sapo') ? 'fin' : r.kind === 'hole' ? 'hole' : 'land'); break;
+      }
+      case 'settle': {
+        const f = m.f;
+        if (rRing) {
+          rRing.position.fromArray(f.pos); rRing.quaternion.fromArray(f.q); rGoal = null;
+          if (f.keep) { rRing.visible = true; if (f.pop) { rRing.scale.setScalar(0.2); pops.push({ mesh: rRing, t0: performance.now() }); } live.push(rRing); }
+          else scene.remove(rRing);
+          rRing = null;
+        }
+        while (live.length > 14) scene.remove(live.shift());
+        if (G.phase === 'flying') afterThrow();
+        break;
+      }
+    }
+  }
+
   // ---------- partida ----------
   const ROUTE = [
     { name: 'Cajón rojo', test: r => (r.kind === 'box' || r.kind === 'ramp') && r.band >= 4 },
@@ -843,11 +1046,18 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
 
   // cuando la argolla cae al suelo (solo mensaje en pantalla)
   const MARRANO = '¡Mucho marrano!';
-  function startGame() {
+  function startGame(opts) {
+    opts = opts || {};
     try { localStorage.setItem('sapo3d-cfg', JSON.stringify(cfg)); } catch (e) {}
-    const m = cfg.mode, n = m === 'parejas' ? 4 : m === 'practica' ? 1 : cfg.n;
+    G.online = opts.online || null;
+    rngS = ((opts.seed != null ? opts.seed : Math.random() * 4294967296) >>> 0) || 1;
+    remoteAim = null; confirmExit = false; resetOverButtons();
+    if (rRing) { scene.remove(rRing); rRing = null; }
+    $('reset').hidden = !!(G.online && G.online.me === 1);
+    const m = cfg.mode, n = G.online ? 2 : m === 'parejas' ? 4 : m === 'practica' ? 1 : cfg.n;
     G.players = Array.from({ length: n }, (_, i) => ({
-      name: m === 'parejas' ? 'J' + (i + 1) + ' · Pareja ' + 'AB'[i % 2] : n === 1 ? 'Tú' : 'Jugador ' + (i + 1),
+      name: G.online ? String((opts.names || [])[i] || 'Jugador ' + (i + 1)) + (i === G.online.me ? ' (tú)' : '')
+        : m === 'parejas' ? 'J' + (i + 1) + ' · Pareja ' + 'AB'[i % 2] : n === 1 ? 'Tú' : 'Jugador ' + (i + 1),
       team: m === 'parejas' ? i % 2 : null, score: 0, thrown: 0, hits: 0, holes: 0, mouths: 0, progress: 0, card: new Set(), turnStart: 0
     }));
     G.cur = 0; G.winner = null; G.sudden = null; G.pressing = false;
@@ -857,10 +1067,10 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
     $('over').hidden = true; $('menu').hidden = true;
     startTurn(true);
   }
-  function newWind() { const w = DIFF[cfg.diff].wind; G.wind = w ? +((Math.random() * 2 - 1) * w).toFixed(1) : 0; }
+  function newWind() { const w = DIFF[cfg.diff].wind; G.wind = w ? +((rng() * 2 - 1) * w).toFixed(1) : 0; }
   function startTurn(first) {
     const P = curP();
-    P.turnStart = P.score; G.turnLeft = turnRings(); G.timerEnd = 0;
+    P.turnStart = P.score; G.turnLeft = turnRings(); G.timerEnd = 0; remoteAim = null;
     if (scene) clearRings();
     newWind(); G.phase = 'aim';
     updateOverlays(); hud();
@@ -876,7 +1086,12 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
   }
 
   // resultado de cada argolla según el modo
+  function packRes(res) { const r = Object.assign({}, res); r.at = res.at.toArray(); r.hi = res.hole ? HOLES.indexOf(res.hole) : -1; delete r.hole; return r; }
   function report(res) {
+    if (G.online && G.cur === G.online.me) netSend({ t: 'rep', r: packRes(res) });
+    applyReport(res);
+  }
+  function applyReport(res) {
     if (G.phase === 'over' || !curP()) return;
     const P = curP(), m = cfg.mode;
     let txt, cls = '';
@@ -944,6 +1159,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
   function record(key, v, higher, unit) {
     let best = null; try { const x = localStorage.getItem('sapo3d-rec-' + key); best = x == null ? null : +x; } catch (e) {}
     const better = best == null || (higher ? v > best : v < best);
+    recDirty = true;
     if (better) { try { localStorage.setItem('sapo3d-rec-' + key, String(v)); } catch (e) {} return '¡Nuevo récord en este modo: ' + v + ' ' + unit + '!'; }
     return 'Récord de este modo: ' + best + ' ' + unit + '.';
   }
@@ -979,6 +1195,10 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
     $('overT').textContent = title;
     $('rank').innerHTML = rows.map(r => '<li><span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span></li>').join('');
     $('rec').textContent = rec; $('over').hidden = false;
+    confirmExit = false; resetOverButtons();
+    const guest = !!(G.online && G.online.me === 1);
+    $('again').hidden = false; $('again').disabled = guest; $('again').textContent = guest ? 'Esperando al anfitrión…' : 'Jugar otra vez';
+    $('overMenu').hidden = guest;
   }
 
   // casillas iluminadas: cartón del bingo o color objetivo de la vuelta
@@ -997,31 +1217,51 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
 
   // ---------- menú ----------
   function renderMenu() {
-    $('modes').innerHTML = Object.keys(MODES).map(k => '<button type="button" class="mode" data-mode="' + k + '" aria-pressed="' + (cfg.mode === k) + '"><b>' + MODES[k].name + '</b><small>' + MODES[k].short + '</small></button>').join('');
+    const online = menuTab === 'online', guest = NET.role === 'guest';
+    if (online && !ONLINE_MODES.includes(cfg.mode)) cfg.mode = 'clasico';
+    document.querySelectorAll('#tabs button').forEach(b => { b.setAttribute('aria-pressed', String(b.dataset.tab === menuTab)); b.disabled = b.dataset.tab === 'local' && !!NET.role; });
+    $('onlinePanel').hidden = !online;
+    $('netIdle').hidden = !!NET.role; $('netRoom').hidden = !NET.role;
+    $('netCodeShow').textContent = NET.code || '';
+    $('netLink').textContent = NET.role === 'host' && NET.code ? netLink() : '';
+    $('netShare').hidden = NET.role !== 'host';
+    $('netStatus').textContent = NET.msg || ''; $('netStatus').classList.toggle('bad', !!NET.bad);
+    $('modes').classList.toggle('locked', guest); document.querySelector('.opts').classList.toggle('locked', guest);
+    const canStart = !online || (NET.role === 'host' && NET.conn && NET.conn.open && !!NET.other);
+    $('play').disabled = !canStart;
+    $('play').textContent = online && guest ? 'Esperando al anfitrión…' : 'Jugar';
+    $('modes').innerHTML = Object.keys(MODES).map(k => '<button type="button" class="mode" data-mode="' + k + '" aria-pressed="' + (cfg.mode === k) + '"' + (online && !ONLINE_MODES.includes(k) ? ' disabled title="Este modo no está disponible en línea"' : '') + '><b>' + MODES[k].name + '</b><small>' + (online && !ONLINE_MODES.includes(k) ? 'Solo en este aparato' : MODES[k].short) + '</small></button>').join('');
     document.querySelectorAll('.seg[data-opt]').forEach(s => {
       const key = s.dataset.opt;
       s.innerHTML = OPTS[key].map(([v, t]) => '<button type="button" data-v="' + v + '" aria-pressed="' + (String(cfg[key]) === String(v)) + '">' + t + '</button>').join('');
     });
     $('optExact').checked = !!cfg.exact;
     const m = cfg.mode;
-    $('rowN').hidden = m === 'parejas' || m === 'practica';
+    $('rowN').hidden = online || m === 'parejas' || m === 'practica';
     $('rowR').hidden = !(m === 'clasico' || m === 'meta' || m === 'vuelta' || m === 'bingo' || m === 'parejas');
     $('rowMeta').hidden = m !== 'meta';
     $('rowBingo').hidden = m !== 'bingo';
     $('modeRule').textContent = MODES[m].rule + (m === 'parejas' ? ' Siempre son 4 jugadores.' : '');
+    recDirty = true; { const rl = recLine(); $('modeRec').hidden = !rl; $('modeRec').textContent = rl ? rl.replace('Récord:', 'Tu récord con esta configuración:') : ''; }
   }
   function openMenu() {
     if (flight) { scene.remove(flight.ring); flight = null; }
-    G.phase = 'menu'; G.pressing = false; $('over').hidden = true; $('menu').hidden = false; renderMenu();
+    if (rRing) { scene.remove(rRing); rRing = null; }
+    G.phase = 'menu'; G.pressing = false; $('over').hidden = true; $('menu').hidden = false;
+    if (NET.role) menuTab = 'online';
+    renderMenu();
   }
   $('menu').addEventListener('click', e => {
+    const tb = e.target.closest('#tabs button');
+    if (tb) { if (tb.disabled) return; menuTab = tb.dataset.tab; renderMenu(); sendCfg(); return; }
+    if (NET.role === 'guest') return;
     const mb = e.target.closest('.mode');
-    if (mb) { cfg.mode = mb.dataset.mode; renderMenu(); return; }
+    if (mb) { if (mb.disabled) return; cfg.mode = mb.dataset.mode; renderMenu(); sendCfg(); return; }
     const ob = e.target.closest('.seg[data-opt] button');
-    if (ob) { const key = ob.closest('.seg').dataset.opt, raw = ob.dataset.v; cfg[key] = isNaN(+raw) ? raw : +raw; renderMenu(); }
+    if (ob) { const key = ob.closest('.seg').dataset.opt, raw = ob.dataset.v; cfg[key] = isNaN(+raw) ? raw : +raw; renderMenu(); sendCfg(); }
   });
-  $('optExact').addEventListener('change', e => { cfg.exact = e.target.checked; });
-  $('play').addEventListener('click', () => { ensureAudio(); startGame(); });
+  $('optExact').addEventListener('change', e => { cfg.exact = e.target.checked; sendCfg(); });
+  $('play').addEventListener('click', () => { ensureAudio(); if (menuTab === 'online') startOnline(); else startGame(); });
 
   // ---------- lanzamiento con física de rebotes ----------
   const GRAV = 9.8, R_N = 0.011, R_E = 0.034;
@@ -1095,6 +1335,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
       spin: new THREE.Vector3(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize(), spinSpeed: 6 + Math.random() * 6
     };
     G.phase = 'flying'; G.pressing = false; onFire(now);
+    if (G.online) netSend({ t: 'fire' });
     sfx('throw'); hud();
   }
 
@@ -1229,6 +1470,9 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
       report({ kind: 'miss', pts: 0, label: name, ground, at: pos.clone() }); sfx('miss');
       live.push(f.ring);
     }
+    if (G.online) {
+      netSend({ t: 'settle', f: { keep: !(f.passed || f.sapo), pos: f.ring.position.toArray(), q: f.ring.quaternion.toArray(), pop: !!f.dropped } });
+    }
     while (live.length > 14) scene.remove(live.shift());
     if (G.phase === 'flying') afterThrow();
   }
@@ -1241,6 +1485,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
     f.t += dt;
     const r = f.ring;
     r.position.copy(f.pos);
+    if (G.online) { const tn = performance.now(); if (tn - (f.lastSend || 0) > 45) { f.lastSend = tn; netSend({ t: 'pos', p: r.position.toArray(), q: r.quaternion.toArray() }); } }
     if (f.hooked) { r.quaternion.identity(); return settle(f); }
     if (f.dropped) { if (f.t - f.dropT > 0.12) r.visible = false; if (f.t - f.dropT > 0.45) settle(f); return; }
     if (f.sapo) { if (f.t - f.sapoT > 0.1) r.visible = false; if (f.t - f.sapoT > 0.5) settle(f); return; }
@@ -1284,9 +1529,9 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
   function setPointer(e) { G.pointer.x = e.clientX; G.pointer.y = e.clientY - (e.pointerType === 'touch' ? 46 : 0); G.hasAim = true; }
   function bindInput() {
     const el = renderer.domElement;
-    el.addEventListener('pointermove', e => { if (G.phase === 'aim') setPointer(e); });
+    el.addEventListener('pointermove', e => { if (G.phase === 'aim' && myTurn()) setPointer(e); });
     el.addEventListener('pointerdown', e => {
-      if (G.phase !== 'aim') return;
+      if (G.phase !== 'aim' || !myTurn()) return;
       ensureAudio(); setPointer(e);
       G.pressing = true; G.pressT0 = performance.now();
       try { el.setPointerCapture(e.pointerId); } catch (err) {}
@@ -1297,10 +1542,20 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
     });
     el.addEventListener('pointercancel', () => { G.pressing = false; });
   }
-  $('reset').addEventListener('click', () => { if (G.players.length) startGame(); });
-  $('again').addEventListener('click', () => startGame());
-  $('overMenu').addEventListener('click', openMenu);
-  $('menuBtn').addEventListener('click', openMenu);
+  $('reset').addEventListener('click', () => { if (!G.players.length) return; if (G.online) { if (G.online.me === 0) startOnline(); } else startGame(); });
+  $('again').addEventListener('click', () => {
+    if (confirmExit) { confirmExit = false; resetOverButtons(); $('over').hidden = true; return; }   // «Seguir jugando»
+    if (G.online) { if (G.online.me === 0) startOnline(); } else startGame();
+  });
+  $('overMenu').addEventListener('click', () => {
+    if (confirmExit) return leaveOnline();
+    if (NET.role === 'host') { netSend({ t: 'menu' }); }
+    openMenu();
+  });
+  $('menuBtn').addEventListener('click', () => {
+    if (G.online && G.phase !== 'menu') { if (G.phase === 'over') { if (NET.role === 'host') { netSend({ t: 'menu' }); openMenu(); } else askExit(); } else askExit(); return; }
+    openMenu();
+  });
   $('snd').addEventListener('click', () => { G.sound = !G.sound; $('snd').textContent = 'Sonido: ' + (G.sound ? 'sí' : 'no'); ensureAudio(); });
 
   // ---------- bucle ----------
@@ -1322,25 +1577,47 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
       pa.needsUpdate = true; trajLine.computeLineDistances(); trajLine.visible = true;
     } else if (trajLine) trajLine.visible = false;
 
-    if (G.phase === 'aim' && G.hasAim) {
-      updateAim();
+    const remoteTurn = !!(G.online && G.cur !== G.online.me);
+    if (G.phase === 'aim' && (remoteTurn ? remoteAim : G.hasAim)) {
+      let pressing, mv;
+      if (remoteTurn) { aim.p.fromArray(remoteAim.p); aim.n.fromArray(remoteAim.n); pressing = !!remoteAim.pr; mv = remoteAim.m; }
+      else {
+        updateAim(); pressing = G.pressing; mv = meterVal(now);
+        if (G.online && now - lastAimSend > 90) { lastAimSend = now; netSend({ t: 'aim', p: aim.p.toArray(), n: aim.n.toArray(), pr: pressing ? 1 : 0, m: mv }); }
+      }
       aimGroup.visible = true;
       aimGroup.position.copy(aim.p).addScaledVector(aim.n, 0.012);
       aimGroup.lookAt(aimGroup.position.clone().add(aim.n));
-      const rad = G.pressing ? Math.max(0.02, sigmaFor(meterVal(now)) * 1.6) : 0.0001;
-      aimBig.scale.setScalar(rad); aimBig.visible = G.pressing;
+      const rad = pressing ? Math.max(0.02, sigmaFor(mv) * 1.6) : 0.0001;
+      aimBig.scale.setScalar(rad); aimBig.visible = pressing;
     } else aimGroup.visible = false;
+    if (rRing && rGoal) {
+      const k = 1 - Math.exp(-22 * dt);
+      rRing.position.lerp(vTmp.fromArray(rGoal.p), k); rRing.quaternion.slerp(qTmp2.fromArray(rGoal.q), k);
+    }
 
     const th = $('thumb');
-    th.style.left = (meterVal(now) * 100).toFixed(1) + '%';
-    th.classList.toggle('live', G.pressing);
+    th.style.left = ((remoteTurn && remoteAim ? remoteAim.m : meterVal(now)) * 100).toFixed(1) + '%';
+    th.classList.toggle('live', remoteTurn ? !!(remoteAim && remoteAim.pr) : G.pressing);
 
     renderer.render(scene, camera);
     requestAnimationFrame(frame);
   }
 
   // ---------- arranque ----------
+  try { $('netName').value = localStorage.getItem('sapo3d-name') || ''; } catch (e) {}
+  $('netCreate').addEventListener('click', () => { ensureAudio(); netHost(); });
+  $('netJoin').addEventListener('click', () => { ensureAudio(); netJoin($('netCode').value); });
+  $('netCode').addEventListener('keydown', e => { if (e.key === 'Enter') { ensureAudio(); netJoin($('netCode').value); } });
+  $('netLeave').addEventListener('click', leaveOnline);
+  $('netShare').addEventListener('click', async () => {
+    const url = netLink();
+    try { if (navigator.share) { await navigator.share({ title: 'El Sapo', text: 'Ven a jugar conmigo al sapo', url }); return; } } catch (e) { if (e && e.name === 'AbortError') return; }
+    try { await navigator.clipboard.writeText(url); netStatus('Enlace copiado. Pégalo en un mensaje para tu amigo.'); } catch (e) { netStatus('Copia el enlace que aparece debajo y mándaselo a tu amigo.'); }
+  });
+  { const q = new URLSearchParams(location.search).get('sala'); if (q) { menuTab = 'online'; $('netCode').value = q.toUpperCase().slice(0, 5); } }
   renderMenu();
+  { const q = new URLSearchParams(location.search).get('sala'); if (q) setTimeout(() => netJoin(q), 600); }
   const fontsReady = document.fonts ? Promise.race([
     Promise.all([document.fonts.load('800 64px Nunito'), document.fonts.load('400 60px "Alfa Slab One"')]),
     new Promise(r => setTimeout(r, 1500))
