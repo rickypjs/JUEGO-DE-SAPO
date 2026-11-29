@@ -1,0 +1,1360 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>El Sapo</title>
+<meta name="theme-color" content="#0d3b43">
+<meta name="description" content="Juego del sapo en 3D con 8 modos de juego">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="El Sapo">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<link rel="stylesheet" href="fonts.css">
+<style>html{color-scheme:light}body{margin:0}:root{padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}</style>
+</head>
+<body>
+<style>
+/* Layout: escena 3D grande con marcador encima; tabla de puntos y marcador completo a la derecha (debajo en móvil). */
+:root{
+  --bg:#e9eee3; --fg:#17241a; --muted:#566a59; --panel:#f8faf4; --line:#c9d3c1;
+  --accent:#a9740a; --accent-fg:#ffffff; --good:#2c7a38; --track:#d5ddcc; --warn:#a33b2e;
+  --font-display:'Alfa Slab One', Georgia, serif;
+  --font-body:'Nunito', system-ui, -apple-system, 'Segoe UI', sans-serif;
+}
+@media (prefers-color-scheme: dark){
+  :root:not([data-theme="light"]){
+    --bg:#0f1711; --fg:#e5eee1; --muted:#93a897; --panel:#172219; --line:#2a3b2d;
+    --accent:#e3ad3c; --accent-fg:#1b1405; --good:#74d481; --track:#223226; --warn:#ef8a7b;
+    color-scheme: dark;
+  }
+}
+:root[data-theme="dark"]{
+  --bg:#0f1711; --fg:#e5eee1; --muted:#93a897; --panel:#172219; --line:#2a3b2d;
+  --accent:#e3ad3c; --accent-fg:#1b1405; --good:#74d481; --track:#223226; --warn:#ef8a7b;
+  color-scheme: dark;
+}
+*{box-sizing:border-box}
+[hidden]{display:none!important}
+body{
+  background:var(--bg); color:var(--fg); font-family:var(--font-body); font-size:16px; line-height:1.45;
+  padding-block:16px 32px;
+  padding-left:max(16px, env(safe-area-inset-left, 0px));
+  padding-right:max(16px, env(safe-area-inset-right, 0px));
+}
+.wrap{max-width:1100px;margin:0 auto}
+.top{display:flex;flex-wrap:wrap;align-items:flex-end;justify-content:space-between;gap:10px 24px;margin-bottom:14px}
+h1{font-family:var(--font-display);font-weight:400;font-size:clamp(1.9rem,6vw,2.6rem);line-height:1;margin:0}
+.sub{margin:6px 0 0;color:var(--muted);font-weight:700}
+.tools{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.seg{display:inline-flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;background:var(--panel)}
+.seg button{border:0;background:transparent;color:var(--fg);font:800 .95rem var(--font-body);padding:8px 13px;cursor:pointer;min-width:42px}
+.seg button+button{border-left:1.5px solid var(--line)}
+.seg button[aria-pressed="true"]{background:var(--accent);color:var(--accent-fg)}
+.btn{border:1.5px solid var(--line);background:var(--panel);color:var(--fg);font:800 .95rem var(--font-body);padding:8px 14px;border-radius:10px;cursor:pointer}
+.btn.primary{background:var(--accent);border-color:var(--accent);color:var(--accent-fg)}
+button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
+.grid{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
+@media (max-width:900px){.grid{grid-template-columns:minmax(0,1fr)}}
+
+/* escena */
+.stage{position:relative;width:100%;height:78vh;height:min(78svh,860px);min-height:480px;border-radius:16px;overflow:hidden;background:#8fd3ff;box-shadow:0 6px 24px rgba(0,0,0,.25);user-select:none;-webkit-user-select:none}
+.stage canvas{display:block;width:100%;height:100%;touch-action:none;cursor:crosshair}
+.hud-l,.hud-r{position:absolute;top:10px;color:#fff;background:rgba(10,22,28,.58);border-radius:12px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:6px;pointer-events:none;text-align:center}
+.hud-l{left:8px;width:60px}
+.hud-r{right:8px;width:86px}
+.hud-pl{font-weight:800;font-size:.7rem;line-height:1.15;overflow-wrap:anywhere}
+.hud-lbl{font-weight:800;font-size:.62rem;text-transform:uppercase;letter-spacing:.1em;opacity:.85}
+.hud-pts{font-family:var(--font-display);font-size:1.6rem;line-height:1;font-variant-numeric:tabular-nums}
+.rings{display:flex;flex-direction:column;align-items:center;gap:5px}
+.rings .lbl{font-weight:800;font-size:.58rem;text-transform:uppercase;letter-spacing:.08em;opacity:.85}
+.ring{width:16px;height:16px;border-radius:50%;border:3.5px solid #f0c04a;box-shadow:0 1px 2px rgba(0,0,0,.5);transition:opacity .2s,transform .2s}
+.ring.used{opacity:.2;transform:scale(.8)}
+.hud-bot{position:absolute;left:0;right:0;bottom:0;padding:10px 16px 12px;background:rgba(20,30,25,.55);color:#fff;pointer-events:none;display:grid;gap:6px}
+.meter{display:grid;grid-template-columns:auto 1fr;gap:10px;align-items:center}
+.meter span{font-weight:800;font-size:.8rem;text-transform:uppercase;letter-spacing:.08em}
+.track{position:relative;height:14px;border-radius:7px;background:#2a3530;overflow:hidden}
+.track::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,#d0503f 0%,#e0a93a 28%,#4fbf5f 42%,#4fbf5f 58%,#e0a93a 72%,#d0503f 100%)}
+.thumb{position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px #111;left:50%;opacity:.4}
+.thumb.live{opacity:1}
+.hint{margin:0;font-weight:700;font-size:.88rem;opacity:.95}
+.hud-info{font-weight:800;font-size:.68rem;line-height:1.25;opacity:.95;white-space:pre-line;overflow-wrap:anywhere}
+.inf{font-weight:800;font-size:.75rem;line-height:1.2}
+.menu{position:absolute;inset:0;background:rgba(8,14,10,.55);overflow:auto;padding:14px;display:grid;justify-items:center;align-items:start;z-index:5}
+.menu-card{background:var(--panel);color:var(--fg);border-radius:14px;padding:16px;width:100%;max-width:560px;box-shadow:0 8px 30px rgba(0,0,0,.4);margin-block:auto}
+.menu-card h2{font-family:var(--font-display);font-weight:400;font-size:1.4rem;margin:0 0 12px}
+.modes{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+@media (min-width:620px){.modes{grid-template-columns:repeat(4,minmax(0,1fr))}}
+.mode{text-align:left;border:1.5px solid var(--line);background:var(--bg);color:var(--fg);border-radius:10px;padding:9px 10px;cursor:pointer;font:inherit;min-width:0}
+.mode b{display:block;font-weight:800;font-size:.95rem;line-height:1.2}
+.mode small{display:block;color:var(--muted);font-weight:700;font-size:.78rem;line-height:1.3;margin-top:2px}
+.mode[aria-pressed="true"]{border-color:var(--accent);box-shadow:inset 0 0 0 1.5px var(--accent);background:var(--panel)}
+.opts{display:grid;gap:10px;margin-top:14px}
+.opt{display:flex;flex-wrap:wrap;align-items:center;gap:6px 12px}
+.opt>span{font-weight:800;font-size:.9rem;min-width:9.5em}
+.chk{display:inline-flex;align-items:center;gap:6px;font-weight:800;font-size:.9rem;cursor:pointer}
+.chk input{width:18px;height:18px;accent-color:var(--accent)}
+.rule{margin:14px 0 0;color:var(--muted);font-weight:700;font-size:.92rem;text-wrap:pretty}
+.menu-actions{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px;margin-top:14px}
+.menu-actions .btn{padding:10px 22px;font-size:1rem}
+.over-actions{display:flex;flex-wrap:wrap;gap:8px}
+.bcard{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:4px}
+.bcell{border-radius:6px;padding:5px 0;text-align:center;font-weight:800;font-size:.82rem;opacity:.35;font-variant-numeric:tabular-nums}
+.bcell.on{opacity:1;box-shadow:inset 0 0 0 2px rgba(0,0,0,.45)}
+.score-row.team{background:var(--track)}
+.floats{position:absolute;inset:0;pointer-events:none;overflow:hidden}
+.float{position:absolute;transform:translate(-50%,-50%);font-family:var(--font-display);font-size:1.5rem;white-space:nowrap;color:#fff;-webkit-text-stroke:1px rgba(0,0,0,.6);text-shadow:0 2px 0 rgba(0,0,0,.55),0 0 10px rgba(0,0,0,.35);animation:rise 1.25s ease-out forwards}
+.float.gold{color:#ffe27a;font-size:2rem}
+.float.bad{color:#ffb3a6}
+.float.marrano{font-size:1.45rem;white-space:normal;width:min(90%,340px);text-align:center;line-height:1.15;animation-duration:1.9s}
+.float.turn{color:#fff3c4;font-size:1.8rem;animation-duration:1.6s}
+@keyframes rise{0%{opacity:0;margin-top:8px}12%{opacity:1}70%{opacity:1}100%{opacity:0;margin-top:-40px}}
+.over{position:absolute;inset:0;display:grid;place-items:center;background:rgba(8,14,10,.6);padding:16px}
+.over-card{background:var(--panel);color:var(--fg);border-radius:14px;padding:20px 22px;width:100%;max-width:320px;box-shadow:0 8px 30px rgba(0,0,0,.4)}
+.over-card h2{font-family:var(--font-display);font-weight:400;font-size:1.5rem;margin:0 0 10px}
+.over-card ol{margin:0 0 12px;padding:0;list-style:none;display:grid;gap:6px}
+.over-card li{display:flex;justify-content:space-between;gap:12px;font-weight:800;font-variant-numeric:tabular-nums}
+.over-card li:first-child{color:var(--accent)}
+.over-card p{margin:0 0 14px;color:var(--muted);font-weight:700;font-size:.92rem}
+.loading{position:absolute;inset:0;display:grid;place-items:center;color:#fff;font-weight:800;background:#5fa9d8}
+
+/* lateral */
+.side{min-width:0;display:grid;gap:16px}
+.card{background:var(--panel);border:1.5px solid var(--line);border-radius:14px;padding:16px 18px}
+.card h2{margin:0 0 10px;font-size:.85rem;text-transform:uppercase;letter-spacing:.1em;color:var(--muted);font-weight:800}
+.score-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}
+.score-row{display:grid;grid-template-columns:1fr auto;align-items:center;gap:4px 12px;padding:10px 12px;border-radius:10px;border:1.5px solid transparent}
+.score-row.cur{background:var(--track);border-color:var(--line)}
+.score-row .nm{font-weight:800;display:flex;align-items:center;gap:8px;min-width:0}
+.pill{font-size:.72rem;font-weight:800;text-transform:uppercase;letter-spacing:.08em;background:var(--accent);color:var(--accent-fg);border-radius:999px;padding:2px 8px}
+.score-row .pts{font-family:var(--font-display);font-size:1.6rem;line-height:1;font-variant-numeric:tabular-nums}
+.score-row .st{grid-column:1 / -1;color:var(--muted);font-size:.85rem;font-weight:700}
+table{width:100%;border-collapse:collapse;font-variant-numeric:tabular-nums}
+td{padding:6px 0;border-top:1px solid var(--line);font-weight:700}
+tr:first-child td{border-top:0}
+td:last-child{text-align:right;font-weight:800;white-space:nowrap}
+.dot{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:8px;vertical-align:-1px}
+.max{margin:10px 0 0;color:var(--muted);font-size:.88rem;font-weight:700}
+@media (prefers-reduced-motion:reduce){.ring{transition:none}.float{animation-duration:.01s}}
+</style>
+
+<main class="wrap">
+  <header class="top">
+    <div>
+      <h1>El Sapo</h1>
+      <p class="sub">Torre de argollas en 3D · 8 modos de juego</p>
+    </div>
+    <div class="tools">
+      <button type="button" class="btn" id="menuBtn">Modos</button>
+      <button type="button" class="btn" id="snd">Sonido: sí</button>
+      <button type="button" class="btn" id="reset">Reiniciar</button>
+    </div>
+  </header>
+
+  <div class="grid">
+    <section class="stage" id="stage" aria-label="Escena 3D del juego. Mantén pulsado y arrastra para apuntar, suelta para lanzar.">
+      <div class="loading" id="loading">Cargando la torre…</div>
+      <div class="hud-l">
+        <div class="hud-pl" id="hPl">Elige un modo</div>
+        <div class="rings" id="rings"></div>
+      </div>
+      <div class="hud-r">
+        <span class="hud-lbl" id="hLbl">Puntos</span>
+        <span class="hud-pts" id="hMain">0</span>
+        <div class="hud-info" id="hInfo"></div>
+      </div>
+      <div class="floats" id="floats"></div>
+      <div class="hud-bot">
+        <div class="meter"><span>Pulso</span><div class="track" aria-hidden="true"><div class="thumb" id="thumb"></div></div></div>
+        <p class="hint" id="hint"></p>
+      </div>
+      <div class="over" id="over" hidden>
+        <div class="over-card">
+          <h2 id="overT">Fin de la partida</h2>
+          <ol id="rank"></ol>
+          <p id="rec"></p>
+          <div class="over-actions"><button type="button" class="btn primary" id="again">Jugar otra vez</button><button type="button" class="btn" id="overMenu">Cambiar modo</button></div>
+        </div>
+      </div>
+      <div class="menu" id="menu">
+        <div class="menu-card">
+          <h2>Elige cómo jugar</h2>
+          <div class="modes" id="modes"></div>
+          <div class="opts">
+            <div class="opt" id="rowN"><span>Jugadores</span><div class="seg" data-opt="n" role="group" aria-label="Jugadores"></div></div>
+            <div class="opt" id="rowR"><span>Argollas por turno</span><div class="seg" data-opt="rings" role="group" aria-label="Argollas por turno"></div></div>
+            <div class="opt"><span>Dificultad</span><div class="seg" data-opt="diff" role="group" aria-label="Dificultad"></div></div>
+            <div class="opt" id="rowMeta"><span>Meta</span><div class="seg" data-opt="meta" role="group" aria-label="Meta"></div><label class="chk"><input type="checkbox" id="optExact"> Exacto</label></div>
+            <div class="opt" id="rowBingo"><span>Objetivo</span><div class="seg" data-opt="bingo" role="group" aria-label="Objetivo del bingo"></div></div>
+          </div>
+          <p class="rule" id="modeRule"></p>
+          <div class="menu-actions"><button type="button" class="btn primary" id="play">Jugar</button></div>
+        </div>
+      </div>
+    </section>
+
+    <aside class="side">
+      <div class="card">
+        <h2>Marcador</h2>
+        <ul class="score-list" id="board"></ul>
+      </div>
+      <div class="card">
+        <h2 id="modeT">Modo</h2>
+        <p style="margin:0;font-weight:700" id="modeR"></p>
+        <p class="max">Dificultad: Fácil, pulso lento y poca dispersión. Normal, como siempre. Experto, pulso rápido y viento lateral (el marcador muestra su dirección y fuerza).</p>
+      </div>
+      <div class="card" id="cardBox" hidden>
+        <h2 id="cardT">Cartón</h2>
+        <div class="bcard" id="bcard"></div>
+      </div>
+      <div class="card">
+        <h2>Puntos</h2>
+        <table>
+          <tr><td>Boca del sapo</td><td>1000</td></tr>
+          <tr><td>Ranura de arriba</td><td>200</td></tr>
+          <tr><td>Ganchos a los lados del agujero de 100</td><td>150</td></tr>
+          <tr><td>Ganchos del centro</td><td>100</td></tr>
+          <tr><td>Agujero de arriba (100)</td><td>100</td></tr>
+          <tr><td>Agujeros del panel</td><td>40 a 80</td></tr>
+          <tr><td>Agujero de la mesa</td><td>Baja a su cajón</td></tr>
+          <tr><td><span class="dot" style="background:#f2c230"></span>Cajones amarillos (arriba)</td><td>30 a 40</td></tr>
+          <tr><td><span class="dot" style="background:#2a6fcf"></span>Cajones azules (medio)</td><td>20 a 30</td></tr>
+          <tr><td><span class="dot" style="background:#d03a36"></span>Cajones rojos (abajo)</td><td>10 a 20</td></tr>
+        </table>
+        <p class="max">La cara de colores es vertical: la argolla que choca ahí cae al suelo. Para puntuar en un cajón hay que meterla por un agujero de la mesa. El borde del agujero tiene el color de su cajón: misma fila (de atrás hacia adelante, de arriba hacia abajo) y misma columna. Si se queda sobre la mesa sin entrar, no suma.</p>
+      </div>
+      <div class="card">
+        <h2>Cómo se lanza</h2>
+        <p style="margin:0;font-weight:700">Mantén pulsado sobre la torre y arrastra para apuntar. El pulso oscila: suelta cuando esté en el centro verde. Cuanto más centrado, más pequeño el círculo de dispersión y más precisa la argolla.</p>
+      </div>
+    </aside>
+  </div>
+</main>
+
+<script src="three.min.js"></script>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const stage = $('stage');
+  const FLIGHT = 900;
+
+  // ---------- modos de juego ----------
+  const MODES = {
+    clasico: { name: 'Clásico', short: 'Más puntos gana', rule: 'Cada jugador tira sus argollas una vez. Gana quien más puntos suma.' },
+    meta: { name: 'A meta', short: 'Llega a la meta', rule: 'Se juegan turnos hasta que alguien llega a la meta. Con «Exacto» hay que clavarla: si te pasas, vuelves a los puntos con los que empezaste el turno y lo pierdes.' },
+    vuelta: { name: 'La vuelta', short: 'Recorrido en orden', rule: 'Acierta en orden: cajón rojo, azul, amarillo, agujero del panel, agujero de 100, un gancho y la boca del sapo. Gana quien complete el recorrido primero.' },
+    bingo: { name: 'Bingo de cajones', short: 'Marca cajones', rule: 'Solo cuentan las argollas que entran por los agujeros de la malla: marcan su cajón. Gana quien complete antes el objetivo (una fila de color, dos filas o el cartón entero).' },
+    contra: { name: 'Contrarreloj', short: '60 segundos', rule: 'Argollas ilimitadas durante 60 segundos y el pulso más rápido. El tiempo empieza con el primer tiro. Gana quien más puntos sume.' },
+    duelo: { name: 'Duelo del sapo', short: 'Solo cuenta el sapo', rule: 'Solo cuenta la boca del sapo. 10 argollas cada uno. Si hay empate, muerte súbita: una argolla cada uno hasta que solo uno acierte.' },
+    parejas: { name: 'Por parejas', short: '2 contra 2', rule: 'Cuatro jugadores en dos parejas: J1 y J3 contra J2 y J4. Tiran por turnos y se suman los puntos de cada pareja.' },
+    practica: { name: 'Práctica', short: 'Sin puntos', rule: 'Argollas ilimitadas, con la trayectoria dibujada. Sirve para aprender el pulso; no cuenta puntos.' }
+  };
+  const DIFF = {
+    facil: { name: 'Fácil', period: 1800, sig: 0.55, wind: 0 },
+    normal: { name: 'Normal', period: 1300, sig: 1, wind: 0 },
+    experto: { name: 'Experto', period: 900, sig: 1.2, wind: 1.4 }
+  };
+  const BINGO_GOALS = { fila: { name: 'Una fila', rows: 1 }, dos: { name: 'Dos filas', rows: 2 }, carton: { name: 'Cartón completo', rows: 6 } };
+  const OPTS = {
+    n: [[1, '1'], [2, '2'], [3, '3'], [4, '4']],
+    rings: [[5, '5'], [7, '7'], [10, '10']],
+    diff: [['facil', 'Fácil'], ['normal', 'Normal'], ['experto', 'Experto']],
+    meta: [[1000, '1000'], [2000, '2000'], [4000, '4000']],
+    bingo: [['fila', 'Una fila'], ['dos', 'Dos filas'], ['carton', 'Cartón completo']]
+  };
+  const cfg = { mode: 'clasico', n: 1, rings: 7, diff: 'normal', meta: 2000, exact: false, bingo: 'fila' };
+  try { Object.assign(cfg, JSON.parse(localStorage.getItem('sapo3d-cfg') || '{}')); } catch (e) {}
+
+  // ---------- estado del juego ----------
+  const G = {
+    phase: 'menu', players: [], cur: 0, turnLeft: 0, wind: 0, timerEnd: 0, sudden: null, winner: null, period: 1300,
+    pressing: false, pressT0: 0, sound: true, hasAim: false, pointer: { x: 0, y: 0 }
+  };
+  const curP = () => G.players[G.cur];
+  let audio = null;
+
+  // ---------- sonido ----------
+  function ensureAudio() {
+    if (audio || !G.sound) return;
+    try { audio = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) { audio = null; }
+  }
+  function tone(f, d, type, g, delay) {
+    if (!audio || !G.sound) return;
+    const t = audio.currentTime + (delay || 0);
+    const o = audio.createOscillator(), v = audio.createGain();
+    o.type = type || 'sine'; o.frequency.setValueAtTime(f, t);
+    v.gain.setValueAtTime(g || 0.15, t); v.gain.exponentialRampToValueAtTime(0.0001, t + d);
+    o.connect(v); v.connect(audio.destination); o.start(t); o.stop(t + d + 0.02);
+  }
+  function sfx(k) {
+    if (k === 'throw') tone(300, 0.12, 'triangle', 0.08);
+    else if (k === 'fin') [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.18, 'square', 0.1, i * 0.08));
+    else if (k === 'hole') { tone(880, 0.12, 'triangle', 0.14); tone(1320, 0.18, 'triangle', 0.1, 0.07); }
+    else if (k === 'land') { tone(520, 0.07, 'square', 0.07); tone(390, 0.09, 'square', 0.05, 0.06); }
+    else tone(130, 0.16, 'square', 0.1);
+  }
+
+  // ---------- HUD ----------
+  const esc = s => String(s).replace(/[&<>]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;' })[c]);
+  function turnRings() {
+    const m = cfg.mode;
+    if (m === 'contra' || m === 'practica') return Infinity;
+    if (m === 'duelo') return G.sudden ? 1 : 10;
+    return cfg.rings;
+  }
+  function bingoRows(P) { let r = 0; for (let b = 0; b < 6; b++) { let ok = true; for (let j = 0; j < CELLS; j++) if (!P.card.has(b * CELLS + j)) ok = false; if (ok) r++; } return r; }
+  function teamScore(k) { return G.players.filter(p => p.team === k).reduce((a, p) => a + p.score, 0); }
+  function mainValue(P) {
+    switch (cfg.mode) {
+      case 'vuelta': return ['Paso', Math.min(P.progress, ROUTE.length) + '/' + ROUTE.length];
+      case 'bingo': return ['Casillas', P.card.size];
+      case 'duelo': return ['Sapos', P.mouths];
+      case 'practica': return ['Lanzadas', P.thrown];
+      default: return ['Puntos', P.score];
+    }
+  }
+  function infoLine(now) {
+    const P = curP(); if (!P) return '';
+    let t = '';
+    switch (cfg.mode) {
+      case 'clasico': t = 'Clásico · ' + DIFF[cfg.diff].name; break;
+      case 'meta': t = 'Meta ' + cfg.meta + (cfg.exact ? ' exacta' : '') + ' · faltan ' + Math.max(0, cfg.meta - P.score); break;
+      case 'vuelta': t = P.progress < ROUTE.length ? 'Objetivo: ' + ROUTE[P.progress].name : 'Recorrido completo'; break;
+      case 'bingo': t = BINGO_GOALS[cfg.bingo].name + ' · filas completas ' + bingoRows(P) + '/' + BINGO_GOALS[cfg.bingo].rows; break;
+      case 'contra': t = 'Tiempo: ' + (G.timerEnd ? Math.max(0, Math.ceil((G.timerEnd - now) / 1000)) + ' s' : '60 s (empieza al lanzar)'); break;
+      case 'duelo': t = G.sudden ? 'Muerte súbita' : 'Solo cuenta la boca del sapo'; break;
+      case 'parejas': t = 'Pareja A ' + teamScore(0) + ' · Pareja B ' + teamScore(1); break;
+      case 'practica': t = 'Trayectoria visible · sin puntos'; break;
+    }
+    if (G.wind) t += ' · Viento ' + (G.wind > 0 ? '→ ' : '← ') + Math.abs(G.wind).toFixed(1);
+    return t.replace(/ · /g, '\n');
+  }
+  function hud() {
+    const P = curP(); if (!P) return;
+    const tr = turnRings();
+    let r = '<span class="lbl">Argollas</span>';
+    if (tr === Infinity) r += '<span class="inf">∞<br>' + P.thrown + ' lanz.</span>';
+    else for (let i = 0; i < tr; i++) r += '<span class="ring' + (i < tr - G.turnLeft ? ' used' : '') + '"></span>';
+    $('rings').innerHTML = r;
+    const multi = G.players.length > 1;
+    $('hPl').textContent = G.phase === 'over' ? 'Fin' : (multi ? 'Turno: ' : '') + P.name;
+    const mv = mainValue(P); $('hLbl').textContent = mv[0]; $('hMain').textContent = mv[1];
+    $('hInfo').textContent = infoLine(performance.now());
+    let b = '';
+    G.players.forEach((p, i) => {
+      const cur = i === G.cur && G.phase !== 'over';
+      let big, st;
+      switch (cfg.mode) {
+        case 'vuelta': big = Math.min(p.progress, ROUTE.length) + '/' + ROUTE.length; st = (p.progress < ROUTE.length ? 'Le toca: ' + ROUTE[p.progress].name : 'Completado') + ' · Argollas: ' + p.thrown; break;
+        case 'bingo': big = p.card.size; st = 'Filas: ' + bingoRows(p) + ' · Argollas: ' + p.thrown; break;
+        case 'duelo': big = p.mouths; st = 'Sapos · Argollas: ' + p.thrown; break;
+        case 'practica': big = p.thrown; st = 'Argollas lanzadas · Aciertos: ' + p.hits; break;
+        default: big = p.score; st = 'Argollas: ' + p.thrown + ' · Con puntos: ' + p.hits + ' · En agujero o gancho: ' + p.holes;
+      }
+      b += '<li class="score-row' + (cur ? ' cur' : '') + '"><span class="nm">' + esc(p.name) + (cur ? ' <span class="pill">Turno</span>' : '') +
+        '</span><span class="pts">' + big + '</span><span class="st">' + st + '</span></li>';
+    });
+    if (cfg.mode === 'parejas') b = '<li class="score-row team"><span class="nm">Pareja A (J1 + J3)</span><span class="pts">' + teamScore(0) + '</span></li><li class="score-row team"><span class="nm">Pareja B (J2 + J4)</span><span class="pts">' + teamScore(1) + '</span></li>' + b;
+    $('board').innerHTML = b;
+    $('modeT').textContent = 'Modo: ' + MODES[cfg.mode].name + ' · ' + DIFF[cfg.diff].name;
+    $('modeR').textContent = MODES[cfg.mode].rule;
+    $('cardBox').hidden = cfg.mode !== 'bingo';
+    if (cfg.mode === 'bingo') {
+      let g = '';
+      for (let bi = 0; bi < 6; bi++) for (let j = 0; j < CELLS; j++) {
+        const on = P.card.has(bi * CELLS + j);
+        g += '<span class="bcell' + (on ? ' on' : '') + '" style="background:' + BANDS[bi].c + ';color:' + BANDS[bi].tc + '">' + (on ? '✓' : BANDS[bi].vals[j]) + '</span>';
+      }
+      $('bcard').innerHTML = g;
+      $('cardT').textContent = 'Cartón de ' + P.name;
+    }
+    $('hint').textContent = G.phase === 'over' ? 'Pulsa «Jugar otra vez» o «Cambiar modo».' : 'Mantén pulsado, arrastra para apuntar y suelta con el pulso en el centro.';
+  }
+  function floatText(txt, x, y, cls) {
+    const d = document.createElement('div');
+    d.className = 'float' + (cls ? ' ' + cls : '');
+    d.textContent = txt; d.style.left = x + 'px'; d.style.top = y + 'px';
+    d.addEventListener('animationend', () => d.remove());
+    $('floats').appendChild(d);
+  }
+
+  const meterVal = now => G.pressing ? 0.5 - 0.5 * Math.cos((now - G.pressT0) / G.period * 2 * Math.PI) : 0.5;
+  const sigmaFor = m => (0.004 + 0.09 * Math.pow(Math.abs(m - 0.5) * 2, 1.3)) * DIFF[cfg.diff].sig;
+  function gauss() { let u = 0, v = 0; while (!u) u = Math.random(); while (!v) v = Math.random(); return Math.sqrt(-2 * Math.log(u)) * Math.cos(2 * Math.PI * v); }
+
+  if (!window.THREE) { $('loading').textContent = 'No se pudo cargar el motor 3D. Recarga la página.'; return; }
+
+  // ---------- geometría de la torre (metros) ----------
+  const PANEL_Z = -1.22, BACK_Z = -1.25, HOOK_Z = PANEL_Z + 0.045;
+  const HW = 0.56;   // media anchura útil de la torre (antes 0.46)
+  const HOLES = [
+    { x: 0, y: 2.27, slot: true, w: 0.17, h: 0.046, pts: 200 },
+    { x: 0, y: 2.10, r: 0.055, pts: 100, fin: true },
+    { x: -0.21, y: 1.95, r: 0.058, pts: 70 }, { x: 0.21, y: 1.95, r: 0.058, pts: 70 },
+    { x: 0, y: 1.80, r: 0.055, pts: 80 },
+    { x: -0.40, y: 1.62, r: 0.06, pts: 60 }, { x: 0.40, y: 1.62, r: 0.06, pts: 60 },
+    { x: -0.20, y: 1.48, r: 0.062, pts: 50 }, { x: 0.20, y: 1.48, r: 0.062, pts: 50 },
+    { x: -0.42, y: 1.30, r: 0.065, pts: 40 }, { x: 0.42, y: 1.30, r: 0.065, pts: 40 }
+  ];
+  const inHole = (h, x, y) => h.slot ? Math.abs(x - h.x) <= h.w / 2 - 0.012 && Math.abs(y - h.y) <= h.h / 2 + 0.012 : Math.hypot(x - h.x, y - h.y) <= h.r - 0.006;
+  function holePath(h, grow) {
+    const p = new THREE.Path(), g = grow || 0;
+    if (h.slot) {
+      const hw = h.w / 2 + g, rr = h.h / 2 + g;
+      p.moveTo(h.x - hw + rr, h.y - rr); p.lineTo(h.x + hw - rr, h.y - rr);
+      p.absarc(h.x + hw - rr, h.y, rr, -Math.PI / 2, Math.PI / 2, false);
+      p.lineTo(h.x - hw + rr, h.y + rr);
+      p.absarc(h.x - hw + rr, h.y, rr, Math.PI / 2, Math.PI * 1.5, false);
+    } else p.absarc(h.x, h.y, h.r + g, 0, Math.PI * 2, true);
+    return p;
+  }
+  // mesa horizontal a y = 1.0 y cara delantera VERTICAL (en z = ZF) con los 6 cajones de colores
+  const ZF = 0.20, FRONT_TOP = 1.0, FRONT_BOT = 0.2, BH = (FRONT_TOP - FRONT_BOT) / 6, BW = 2 * HW, CELLS = 5;
+  const cellX = j => -BW / 2 + (j + 0.5) * BW / CELLS, cellY = i => FRONT_TOP - (i + 0.5) * BH;
+  const BANDS = [
+    { c: '#f2c230', d: '#c99a10', tc: '#1b1606', vals: [40, 35, 40, 35, 40] },
+    { c: '#f2c230', d: '#c99a10', tc: '#1b1606', vals: [35, 30, 35, 30, 35] },
+    { c: '#2a6fcf', d: '#1a4c96', tc: '#ffffff', vals: [30, 25, 30, 25, 30] },
+    { c: '#2a6fcf', d: '#1a4c96', tc: '#ffffff', vals: [25, 20, 25, 20, 25] },
+    { c: '#d03a36', d: '#992623', tc: '#ffffff', vals: [20, 15, 20, 15, 20] },
+    { c: '#d03a36', d: '#992623', tc: '#ffffff', vals: [15, 10, 15, 10, 15] }
+  ];
+  // ganchos donde se cuelga la argolla (lx, ly: posición del número)
+  const HOOKS = [
+    { x: -0.30, y: 2.10, pts: 150, lx: 0, ly: 0.05 }, { x: 0.30, y: 2.10, pts: 150, lx: 0, ly: 0.05 },
+    { x: 0, y: 1.89, pts: 100, noLabel: true },            // comparte el 100 del agujero de arriba
+    { x: 0, y: 1.60, pts: 100, lx: 0, ly: -0.075 }          // con el 100 justo debajo
+  ];
+  const SAPO_PTS = 1000;
+  // malla: 6 filas x 5 columnas; cada agujero baja al cajón de su misma fila y columna
+  const MALLA = { z0: -0.95, z1: 0.10, dz: 1.05 / 6, r: 0.05 };
+  const mallaHole = (i, j) => ({ x: -BW / 2 + (j + 0.5) * BW / CELLS, z: MALLA.z0 + (i + 0.5) * MALLA.dz });
+  // el sapo, sentado en la plataforma entre la malla y el panel, con la boca abierta hacia arriba
+  const FROG = (() => {
+    const DY = 0.08, Z = -1.09, M0 = new THREE.Vector3(0, 1.245, -1.035), M = M0.clone().add(new THREE.Vector3(0, DY, 0)), n = new THREE.Vector3(0, 0.78, 0.63).normalize();
+    return {
+      Z, M, M0, DY, n, mr: 0.05,
+      spheres: [{ c: new THREE.Vector3(0, 1.10 + DY, Z - 0.03), r: 0.105 }, { c: M.clone().addScaledVector(n, -0.1), r: 0.055 }]
+    };
+  })();
+
+  const cellOv = []; let trajLine;
+  let renderer, scene, camera, raycaster, targets = [], aimGroup, aimBig, ringGeo, ringMat, clouds = [];
+  const P0 = new THREE.Vector3();
+  const live = [];          // argollas en escena del turno actual
+  let flight = null;
+  const aim = { p: new THREE.Vector3(0, 1.6, PANEL_Z), n: new THREE.Vector3(0, 0, 1) };
+
+  function canvasTex(w, h, draw) {
+    const c = document.createElement('canvas'); c.width = w; c.height = h;
+    draw(c.getContext('2d'), w, h);
+    const t = new THREE.CanvasTexture(c);
+    t.encoding = THREE.sRGBEncoding; t.anisotropy = 4;
+    return t;
+  }
+  // placa con número: fondo de color y cifra grande y gruesa para que se lea bien
+  function plate(text, w, h, bg, fg) {
+    const cw = 512, ch = Math.max(64, Math.round(512 * h / w));
+    const tex = canvasTex(cw, ch, (g, W2, H2) => {
+      g.fillStyle = bg; g.beginPath();
+      const r = H2 * 0.28; g.moveTo(r, 4); g.arcTo(W2 - 4, 4, W2 - 4, H2 - 4, r); g.arcTo(W2 - 4, H2 - 4, 4, H2 - 4, r); g.arcTo(4, H2 - 4, 4, 4, r); g.arcTo(4, 4, W2 - 4, 4, r); g.closePath(); g.fill();
+      g.font = '900 ' + Math.round(H2 * 0.72) + 'px Nunito, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = fg;
+      g.fillText(text, W2 / 2, H2 / 2 + H2 * 0.04);
+    });
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  }
+  function label(text, w, h, font, color) {
+    const tex = canvasTex(256, 128, (g, cw, ch) => {
+      g.font = font; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = color;
+      g.fillText(text, cw / 2, ch / 2 + 4);
+    });
+    return new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex, transparent: true, depthWrite: false }));
+  }
+
+  function buildScene() {
+    renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.outputEncoding = THREE.sRGBEncoding;
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    stage.insertBefore(renderer.domElement, stage.firstChild);
+
+    scene = new THREE.Scene();
+    scene.background = new THREE.Color('#0d3b43');
+    scene.fog = new THREE.Fog('#10424a', 10, 30);
+    camera = new THREE.PerspectiveCamera(45, 1, 0.05, 200);
+    raycaster = new THREE.Raycaster();
+
+    scene.add(new THREE.HemisphereLight('#fff1da', '#5a3b22', 0.8));
+    const sun = new THREE.DirectionalLight('#ffffff', 0.95);
+    sun.position.set(3, 7, 5); sun.castShadow = true;
+    sun.shadow.mapSize.set(1024, 1024);
+    Object.assign(sun.shadow.camera, { left: -3, right: 3, top: 3, bottom: -3, near: 1, far: 20 });
+    scene.add(sun);
+
+    // ---- sala de feria: pared turquesa con foco, banderines, luces y suelo de madera ----
+    const wallTex = canvasTex(1024, 1024, (g, w, h) => {
+      const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, '#34b3a6'); gr.addColorStop(1, '#1b7d86');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+      g.strokeStyle = 'rgba(255,255,255,.07)'; g.lineWidth = 3;
+      for (let k = -h; k < w + h; k += 96) { g.beginPath(); g.moveTo(k, 0); g.lineTo(k + h, h); g.stroke(); g.beginPath(); g.moveTo(k, h); g.lineTo(k + h, 0); g.stroke(); }
+      g.fillStyle = 'rgba(255,255,255,.05)';
+      for (let x = 48; x < w; x += 96) for (let y = 48; y < h; y += 96) { g.beginPath(); g.arc(x, y, 5, 0, 6.283); g.fill(); }
+    });
+    wallTex.wrapS = wallTex.wrapT = THREE.RepeatWrapping; wallTex.repeat.set(7, 3);
+    const wall = new THREE.Mesh(new THREE.PlaneGeometry(28, 12), new THREE.MeshLambertMaterial({ map: wallTex }));
+    wall.position.set(0, 5.2, -3.6); wall.receiveShadow = true; scene.add(wall);
+    // zócalo de madera oscura al pie de la pared
+    const base = new THREE.Mesh(new THREE.BoxGeometry(28, 0.5, 0.12), new THREE.MeshLambertMaterial({ color: '#5b3a22' }));
+    base.position.set(0, 0.25, -3.54); scene.add(base);
+    // halo de luz detrás de la torre
+    const haloTex = canvasTex(256, 256, (g, w, h) => {
+      const gr = g.createRadialGradient(w / 2, h / 2, 0, w / 2, h / 2, w / 2);
+      gr.addColorStop(0, 'rgba(255,244,205,.95)'); gr.addColorStop(0.45, 'rgba(255,230,170,.35)'); gr.addColorStop(1, 'rgba(255,230,170,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    });
+    const halo = new THREE.Mesh(new THREE.PlaneGeometry(6.2, 6.2), new THREE.MeshBasicMaterial({ map: haloTex, transparent: true, depthWrite: false, blending: THREE.AdditiveBlending, opacity: 0.5 }));
+    halo.position.set(0, 1.5, -3.5); scene.add(halo);
+
+    // suelo de tablones de madera
+    const floorTex = canvasTex(512, 512, (g, w, h) => {
+      const cols = ['#c98d55', '#bf8148', '#d19a62', '#b87a43', '#c68a50'];
+      for (let i = 0; i < 8; i++) {
+        g.fillStyle = cols[i % cols.length]; g.fillRect(i * 64, 0, 64, h);
+        g.strokeStyle = 'rgba(90,50,20,.18)'; g.lineWidth = 1.2;
+        for (let k = 0; k < 9; k++) { const x = i * 64 + 6 + (k * 7 + i * 13) % 52; g.beginPath(); g.moveTo(x, 0); g.bezierCurveTo(x + 5, h * 0.3, x - 5, h * 0.6, x + 2, h); g.stroke(); }
+        g.fillStyle = 'rgba(60,30,10,.45)'; g.fillRect(i * 64, 0, 2.5, h);
+        g.fillRect(i * 64, ((i * 173) % 400) + 40, 64, 2.5);
+      }
+    });
+    floorTex.wrapS = floorTex.wrapT = THREE.RepeatWrapping; floorTex.repeat.set(16, 16);
+    const ground = new THREE.Mesh(new THREE.PlaneGeometry(44, 44), new THREE.MeshLambertMaterial({ map: floorTex }));
+    ground.rotation.x = -Math.PI / 2; ground.receiveShadow = true; ground.userData.zone = 'ground';
+    scene.add(ground); targets.push(ground);
+    // alfombra granate con filete dorado
+    const rugTex = canvasTex(256, 256, (g, w, h) => {
+      g.fillStyle = '#7a1c2c'; g.fillRect(0, 0, w, h);
+      g.strokeStyle = '#e0b13c'; g.lineWidth = 6; g.strokeRect(12, 12, w - 24, h - 24);
+      g.strokeStyle = 'rgba(224,177,60,.55)'; g.lineWidth = 2; g.strokeRect(24, 24, w - 48, h - 48);
+    });
+    const carpet = new THREE.Mesh(new THREE.PlaneGeometry(2.8, 2.7), new THREE.MeshLambertMaterial({ map: rugTex }));
+    carpet.rotation.x = -Math.PI / 2; carpet.position.set(0, 0.004, 0.05); carpet.receiveShadow = true; scene.add(carpet);
+
+    // banderines de colores y guirnalda de luces
+    const flagCols = ['#f2c230', '#d03a36', '#2a6fcf', '#ffffff', '#3fae5a', '#ff7a1a'];
+    const ropeMat = new THREE.MeshBasicMaterial({ color: '#f1e3bf' });
+    const bunting = (x0, x1, y0, z, sag, n, size) => {
+      const pt = t => new THREE.Vector3(x0 + (x1 - x0) * t, y0 - sag * 4 * t * (1 - t), z);
+      const curve = new THREE.CatmullRomCurve3(Array.from({ length: 24 }, (_, i) => pt(i / 23)));
+      scene.add(new THREE.Mesh(new THREE.TubeGeometry(curve, 60, 0.012, 5, false), ropeMat));
+      for (let i = 0; i < n; i++) {
+        const t = (i + 0.5) / n, p = pt(t), tn = pt(Math.min(1, t + 0.01)).sub(pt(Math.max(0, t - 0.01)));
+        const geo = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(-size * 0.5, 0, 0), new THREE.Vector3(size * 0.5, 0, 0), new THREE.Vector3(0, -size * 1.15, 0)]);
+        geo.computeVertexNormals();
+        const f = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color: flagCols[i % flagCols.length], side: THREE.DoubleSide }));
+        f.position.copy(p); f.rotation.z = Math.atan2(tn.y, tn.x); scene.add(f);
+      }
+    };
+    bunting(-6.5, 6.5, 3.55, -3.45, 0.7, 34, 0.3);
+    bunting(-6.5, 6.5, 3.05, -3.42, 0.55, 30, 0.26);
+    // guirnalda de bombillas cálidas
+    const bulbTex = canvasTex(64, 64, (g, w, h) => {
+      const gr = g.createRadialGradient(32, 32, 0, 32, 32, 32); gr.addColorStop(0, 'rgba(255,240,190,1)'); gr.addColorStop(0.3, 'rgba(255,214,120,.55)'); gr.addColorStop(1, 'rgba(255,200,90,0)');
+      g.fillStyle = gr; g.fillRect(0, 0, w, h);
+    });
+    const bulbMat = new THREE.SpriteMaterial({ map: bulbTex, blending: THREE.AdditiveBlending, depthWrite: false, transparent: true });
+    for (let i = 0; i < 22; i++) {
+      const t = (i + 0.5) / 22, sp = new THREE.Sprite(bulbMat);
+      sp.position.set(-6.2 + 12.4 * t, 2.45 - 0.5 * 4 * t * (1 - t), -3.4); sp.scale.set(0.36, 0.36, 1); scene.add(sp);
+      const b = new THREE.Mesh(new THREE.SphereGeometry(0.035, 10, 8), new THREE.MeshBasicMaterial({ color: '#fff2c4' })); b.position.copy(sp.position); scene.add(b);
+    }
+
+    // ---- la torre ----
+    const black = new THREE.MeshStandardMaterial({ color: '#111317', roughness: 0.6, metalness: 0.05 });
+    const blackEdge = new THREE.MeshStandardMaterial({ color: '#2b2f37', roughness: 0.5 });
+    const tower = new THREE.Group(); scene.add(tower);
+    const addT = (mesh, zone, extra) => { mesh.castShadow = true; mesh.receiveShadow = true; mesh.userData = Object.assign({ zone }, extra || {}); tower.add(mesh); if (zone) targets.push(mesh); return mesh; };
+
+    // panel trasero con forma de escudo y agujeros reales
+    const sh = new THREE.Shape();
+    sh.moveTo(-HW, 0.96); sh.lineTo(HW, 0.96); sh.lineTo(HW, 1.70); sh.lineTo(0.40, 1.78); sh.lineTo(0.40, 2.12);
+    sh.quadraticCurveTo(0.40, 2.33, 0, 2.34); sh.quadraticCurveTo(-0.40, 2.33, -0.40, 2.12);
+    sh.lineTo(-0.40, 1.78); sh.lineTo(-HW, 1.70); sh.lineTo(-HW, 0.96);
+    HOLES.forEach(h => sh.holes.push(holePath(h)));
+    const panel = new THREE.Mesh(new THREE.ExtrudeGeometry(sh, { depth: 0.04, bevelEnabled: false, curveSegments: 28 }), black);
+    panel.position.z = PANEL_Z - 0.04; addT(panel, 'panel');
+    // caja trasera cerrada: por los agujeros se ve fondo negro, no el paisaje
+    const backShape = new THREE.Shape(sh.getPoints());
+    const back = new THREE.Mesh(new THREE.ExtrudeGeometry(backShape, { depth: 0.22, bevelEnabled: false, curveSegments: 28 }), new THREE.MeshStandardMaterial({ color: '#07080a', roughness: 0.9 }));
+    back.position.z = PANEL_Z - 0.04 - 0.22; back.castShadow = true; tower.add(back);
+    const gold = new THREE.MeshStandardMaterial({ color: '#e0b13c', metalness: 0.7, roughness: 0.25 });
+    HOOKS.forEach(k => {
+      const peg = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.095, 14), gold);
+      peg.rotation.x = Math.PI / 2; peg.position.set(k.x, k.y, PANEL_Z + 0.047); peg.castShadow = true; tower.add(peg);
+      const tip = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.0095, 0.04, 14), gold);
+      tip.position.set(k.x, k.y + 0.016, PANEL_Z + 0.09); tower.add(tip);
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.012, 14, 10), gold);
+      knob.position.set(k.x, k.y + 0.036, PANEL_Z + 0.09); tower.add(knob);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.024, 0.008, 18), gold);
+      base.rotation.x = Math.PI / 2; base.position.set(k.x, k.y, PANEL_Z + 0.004); tower.add(base);
+      if (!k.noLabel) {
+        const lb = plate(String(k.pts), 0.14, 0.07, '#ffd24a', '#14161a');
+        lb.position.set(k.x + k.lx, k.y + k.ly, PANEL_Z + 0.003); tower.add(lb);
+      }
+    });
+    HOLES.forEach(h => {
+      if (h.slot) {
+        const rs = new THREE.Shape(holePath(h, 0.012).getPoints()); rs.holes.push(holePath(h));
+        const rim = new THREE.Mesh(new THREE.ExtrudeGeometry(rs, { depth: 0.008, bevelEnabled: false, curveSegments: 16 }), gold);
+        rim.position.z = PANEL_Z - 0.002; tower.add(rim);
+        const lb = plate('200', 0.15, 0.062, '#ffd24a', '#14161a');
+        lb.position.set(h.x, h.y - h.h / 2 - 0.035, PANEL_Z + 0.003); tower.add(lb);
+        return;
+      }
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(h.r + 0.004, 0.006, 8, 32), h.fin ? new THREE.MeshStandardMaterial({ color: '#e0b13c', metalness: 0.6, roughness: 0.3 }) : blackEdge);
+      rim.position.set(h.x, h.y, PANEL_Z + 0.002); tower.add(rim);
+      const lb = plate(String(h.pts), 0.17, 0.085, h.fin ? '#ffd24a' : '#f4f6fa', '#14161a');
+      lb.position.set(h.x, h.y - h.r - 0.055, PANEL_Z + 0.003); tower.add(lb);
+    });
+
+    // malla: agujeros alineados con los cajones de colores
+    const ms = new THREE.Shape();
+    ms.moveTo(-HW, -ZF); ms.lineTo(HW, -ZF); ms.lineTo(HW, -PANEL_Z); ms.lineTo(-HW, -PANEL_Z); ms.lineTo(-HW, -ZF);
+    for (let i = 0; i < 6; i++) for (let j = 0; j < CELLS; j++) {
+      const c = mallaHole(i, j);
+      const p = new THREE.Path(); p.absarc(c.x, -c.z, MALLA.r, 0, Math.PI * 2, true); ms.holes.push(p);
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(MALLA.r + 0.003, 0.006, 8, 32), new THREE.MeshStandardMaterial({ color: BANDS[i].c, roughness: 0.4 }));
+      rim.rotation.x = -Math.PI / 2; rim.position.set(c.x, 1.002, c.z); tower.add(rim);
+      const pit = new THREE.Mesh(new THREE.CircleGeometry(MALLA.r, 24), new THREE.MeshBasicMaterial({ color: '#000000' }));
+      pit.rotation.x = -Math.PI / 2; pit.position.set(c.x, 0.963, c.z); tower.add(pit);
+    }
+    const malla = new THREE.Mesh(new THREE.ExtrudeGeometry(ms, { depth: 0.03, bevelEnabled: false, curveSegments: 18 }), black);
+    malla.rotation.x = -Math.PI / 2; malla.position.y = 0.97; addT(malla, 'malla');
+
+    // el sapo: sentado, cabeza hacia arriba y boca muy abierta
+    const frogMat = new THREE.MeshStandardMaterial({ color: '#5f9426', roughness: 0.3, metalness: 0.08 });
+    const frogLight = new THREE.MeshStandardMaterial({ color: '#b9cf55', roughness: 0.35 });
+    const mouthRed = new THREE.MeshStandardMaterial({ color: '#b3262d', roughness: 0.55, side: THREE.DoubleSide });
+    const eyeRed = new THREE.MeshStandardMaterial({ color: '#d9442c', roughness: 0.2 });
+    const frog = new THREE.Group(); tower.add(frog); frog.position.y = FROG.DY;
+    // peana: piedra verde bajo el sapo
+    const pedMat = new THREE.MeshStandardMaterial({ color: '#2f5d2c', roughness: 0.8 });
+    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.17, FROG.DY + 0.01, 28), pedMat);
+    ped.scale.set(1.15, 1, 1.0); ped.position.set(0, 1.0 + FROG.DY / 2, FROG.Z + 0.01); ped.castShadow = true; ped.receiveShadow = true; tower.add(ped);
+    const pedTop = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.15, 0.012, 28), new THREE.MeshStandardMaterial({ color: '#5aa13f', roughness: 0.6 }));
+    pedTop.scale.set(1.15, 1, 1.0); pedTop.position.set(0, 1.0 + FROG.DY + 0.004, FROG.Z + 0.01); tower.add(pedTop);
+    ped.userData = { zone: 'body' }; pedTop.userData = { zone: 'body' }; targets.push(ped, pedTop);
+    const FZ = FROG.Z;
+    const fp = (geo, mat, pos, scl, rotX, parent, zone) => {
+      const m = new THREE.Mesh(geo, mat); m.position.copy(pos);
+      if (scl) m.scale.set(scl[0], scl[1], scl[2]);
+      if (rotX) m.rotation.x = rotX;
+      m.castShadow = true; m.userData = { zone: zone || null }; (parent || frog).add(m); if (zone) targets.push(m); return m;
+    };
+    const V = (x, y, z) => new THREE.Vector3(x, y, z);
+    const limb = (a, b, r, mat) => {
+      const dir = b.clone().sub(a), len = dir.length();
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(r * 0.8, r, len, 12), mat);
+      m.position.copy(a).add(b).multiplyScalar(0.5); m.quaternion.setFromUnitVectors(V(0, 1, 0), dir.normalize());
+      m.castShadow = true; frog.add(m);
+    };
+    const toes = (x, z, ang) => [-1, 0, 1].forEach(t => fp(new THREE.SphereGeometry(0.011, 10, 8), frogLight, V(x + Math.sin(ang + t * 0.45) * 0.034, 1.006, z + Math.cos(ang + t * 0.45) * 0.034), [1, 0.7, 1]));
+    // cuerpo inclinado hacia atrás y vientre claro
+    fp(new THREE.SphereGeometry(0.1, 28, 20), frogMat, V(0, 1.10, FZ - 0.03), [1.05, 1.2, 1.1], -0.55, null, 'frog');
+    fp(new THREE.SphereGeometry(0.075, 22, 16), frogLight, V(0, 1.085, FZ + 0.03), [0.85, 0.95, 0.6], -0.5);
+    // lomo con verrugas
+    for (let k = 0; k < 7; k++) fp(new THREE.SphereGeometry(0.012, 8, 6), frogMat, V((k % 2 ? 1 : -1) * (0.025 + (k % 3) * 0.02), 1.15 + (k % 4) * 0.025, FZ - 0.1 + (k % 3) * 0.02));
+    [-1, 1].forEach(sx => {
+      // muslos y patas traseras
+      fp(new THREE.SphereGeometry(0.06, 20, 14), frogMat, V(sx * 0.088, 1.05, FZ - 0.06), [0.85, 0.85, 1.45], 0.2, null, 'frog');
+      fp(new THREE.SphereGeometry(0.03, 14, 10), frogMat, V(sx * 0.12, 1.012, FZ + 0.02), [1.2, 0.45, 1.9]);
+      toes(sx * 0.125, FZ + 0.06, sx * 0.35);
+      // patas delanteras rectas
+      limb(V(sx * 0.055, 1.16, FZ + 0.02), V(sx * 0.075, 1.012, FZ + 0.09), 0.018, frogMat);
+      fp(new THREE.SphereGeometry(0.022, 14, 10), frogMat, V(sx * 0.077, 1.008, FZ + 0.105), [1.2, 0.45, 1.3]);
+      toes(sx * 0.08, FZ + 0.12, sx * 0.25);
+    });
+    // cabeza orientada hacia la boca (eje Z local = hacia fuera de la boca)
+    const head = new THREE.Group(); head.position.copy(FROG.M0); frog.add(head); head.lookAt(FROG.M.clone().add(FROG.n));
+    fp(new THREE.SphereGeometry(0.062, 24, 18), frogMat, V(0, -0.026, -0.034), [1.3, 0.62, 1.05], 0, head, 'frog');      // mandíbula inferior
+    fp(new THREE.SphereGeometry(0.062, 24, 18), frogMat, V(0, 0.04, -0.05), [1.28, 0.6, 1.0], -0.55, head, 'frog');      // mandíbula superior abierta
+    const mouth = new THREE.Mesh(new THREE.CircleGeometry(FROG.mr, 32), mouthRed);
+    mouth.scale.set(1.3, 0.95, 1); mouth.position.set(0, 0, -0.004); head.add(mouth);
+    const throat = new THREE.Mesh(new THREE.CircleGeometry(FROG.mr * 0.55, 24), new THREE.MeshBasicMaterial({ color: '#2a0507' }));
+    throat.scale.set(1.3, 0.95, 1); throat.position.set(0, -0.004, -0.002); head.add(throat);
+    const lips = new THREE.Mesh(new THREE.TorusGeometry(FROG.mr, 0.009, 10, 40), frogLight);
+    lips.scale.set(1.3, 0.95, 1); lips.position.set(0, 0, 0.002); head.add(lips);
+    [-1, 1].forEach(sx => {
+      fp(new THREE.SphereGeometry(0.024, 16, 12), frogMat, V(sx * 0.05, 0.072, -0.055), null, 0, head);
+      fp(new THREE.SphereGeometry(0.016, 16, 12), eyeRed, V(sx * 0.056, 0.082, -0.042), null, 0, head);
+      fp(new THREE.SphereGeometry(0.0065, 10, 8), new THREE.MeshStandardMaterial({ color: '#111111', roughness: 0.2 }), V(sx * 0.058, 0.088, -0.029), null, 0, head);
+    });
+
+    // cuerpo escalonado (perfil extruido a lo ancho)
+    const profile = (pts) => { const s = new THREE.Shape(); pts.forEach(([u, v], i) => i ? s.lineTo(u, v) : s.moveTo(u, v)); return s; };
+    const body = new THREE.Mesh(new THREE.BoxGeometry(2 * HW + 0.04, 0.85, ZF - (PANEL_Z - 0.01)), black);
+    body.position.set(0, 0.545, (ZF + PANEL_Z - 0.01) / 2); addT(body, 'body');
+    const cheekShape = profile([[BACK_Z, 0.10], [ZF + 0.03, 0.10], [ZF + 0.03, 1.08], [BACK_Z, 1.08], [BACK_Z, 0.10]]);
+    const blue = new THREE.MeshStandardMaterial({ color: '#2a5fb0', roughness: 0.5 });
+    [[-(HW + 0.02), blue], [HW + 0.05, black]].forEach(([x, mat]) => {
+      const c = new THREE.Mesh(new THREE.ExtrudeGeometry(cheekShape, { depth: 0.03, bevelEnabled: false }), mat);
+      c.rotation.y = -Math.PI / 2; c.position.x = x; addT(c, 'body');
+    });
+
+    // cara delantera VERTICAL: cajones de colores con sus números (la argolla que choca aquí cae al suelo)
+    BANDS.forEach((b, i) => {
+      const tex = canvasTex(1024, 112, (g, w, h) => {
+        const gr = g.createLinearGradient(0, 0, 0, h); gr.addColorStop(0, b.c); gr.addColorStop(1, b.d);
+        g.fillStyle = gr; g.fillRect(0, 0, w, h);
+        g.fillStyle = 'rgba(255,255,255,.22)'; g.fillRect(0, 5, w, 6);
+        g.fillStyle = 'rgba(0,0,0,.28)'; g.fillRect(0, h - 6, w, 6);
+        g.strokeStyle = 'rgba(0,0,0,.4)'; g.lineWidth = 5;
+        for (let k = 1; k < CELLS; k++) { g.beginPath(); g.moveTo(k * w / CELLS, 14); g.lineTo(k * w / CELLS, h - 12); g.stroke(); }
+        g.font = '900 74px Nunito, system-ui, sans-serif'; g.textAlign = 'center'; g.textBaseline = 'middle'; g.fillStyle = b.tc;
+        b.vals.forEach((v, k) => g.fillText(String(v), (k + 0.5) * w / CELLS, h / 2 + 4));
+      });
+      const side = new THREE.MeshStandardMaterial({ color: b.d, roughness: 0.5 });
+      const face = new THREE.MeshStandardMaterial({ map: tex, roughness: 0.45 });
+      const plank = new THREE.Mesh(new THREE.BoxGeometry(BW, BH - 0.01, 0.02), [side, side, side, side, face, side]);
+      plank.position.set(0, FRONT_TOP - (i + 0.5) * BH, ZF + 0.01);
+      addT(plank, 'band', { band: i });
+    });
+
+    // patas y ruedas
+    const wheelMat = new THREE.MeshStandardMaterial({ color: '#111216', roughness: 0.7 });
+    [[-0.5, PANEL_Z + 0.1], [0.5, PANEL_Z + 0.1], [-0.5, ZF - 0.12], [0.5, ZF - 0.12]].forEach(([x, z]) => {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.08, 0.05), black); leg.position.set(x, 0.09, z); addT(leg, 'body');
+      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.035, 18), wheelMat);
+      w.rotation.z = Math.PI / 2; w.position.set(x, 0.045, z); w.castShadow = true; tower.add(w);
+    });
+
+    // línea de tiro
+    const line = new THREE.Mesh(new THREE.PlaneGeometry(2.2, 0.04), new THREE.MeshBasicMaterial({ color: '#ffffff' }));
+    line.rotation.x = -Math.PI / 2; line.position.set(0, 0.006, 2.3); line.name = 'line'; scene.add(line);
+
+    // argolla y mira
+    ringGeo = new THREE.TorusGeometry(0.032, 0.008, 12, 36);
+    ringMat = new THREE.MeshStandardMaterial({ color: '#e0b13c', metalness: 0.65, roughness: 0.28 });
+    aimGroup = new THREE.Group();
+    const mk = (r1, r2, op) => new THREE.Mesh(new THREE.RingGeometry(r1, r2, 48), new THREE.MeshBasicMaterial({ color: '#ffffff', transparent: true, opacity: op, depthTest: false, side: THREE.DoubleSide }));
+    const dot = mk(0.006, 0.013, 1); dot.renderOrder = 10; aimGroup.add(dot);
+    const shadow = mk(0.013, 0.017, 0.6); shadow.material.color.set('#000000'); shadow.renderOrder = 9; aimGroup.add(shadow);
+    aimBig = mk(0.9, 1, 0.85); aimBig.renderOrder = 10; aimGroup.add(aimBig);
+    aimGroup.visible = false; scene.add(aimGroup);
+
+    for (let i = 0; i < 6; i++) for (let j = 0; j < CELLS; j++) {
+      const m = new THREE.Mesh(new THREE.PlaneGeometry(BW / CELLS - 0.012, BH - 0.03), new THREE.MeshBasicMaterial({ color: '#ffd54a', transparent: true, opacity: 0.5, depthWrite: false }));
+      m.position.set(cellX(j), cellY(i), ZF + 0.022); m.visible = false; scene.add(m); cellOv.push(m);
+    }
+    trajLine = new THREE.Line(new THREE.BufferGeometry().setFromPoints(Array.from({ length: 48 }, () => new THREE.Vector3())),
+      new THREE.LineDashedMaterial({ color: '#ffffff', dashSize: 0.06, gapSize: 0.04, transparent: true, opacity: 0.9, depthTest: false }));
+    trajLine.renderOrder = 8; trajLine.visible = false; trajLine.frustumCulled = false; scene.add(trajLine);
+
+    fit();
+    new ResizeObserver(fit).observe(stage);
+    $('loading').hidden = true;
+  }
+
+  function fit() {
+    const w = stage.clientWidth, h = stage.clientHeight;
+    if (!w || !h) return;
+    renderer.setSize(w, h, false);
+    camera.aspect = w / h;
+    const t = Math.tan(THREE.MathUtils.degToRad(camera.fov / 2));
+    const dist = Math.max(1.5 / t, 0.92 / (t * camera.aspect)) + 0.1;
+    camera.position.set(0, 2.3, dist);
+    camera.lookAt(0, 1.0, -0.3);
+    camera.updateProjectionMatrix();
+    P0.set(0.12, 1.15, dist - 0.6);
+    const line = scene.getObjectByName('line'); line.position.z = Math.min(dist - 1.1, 3.2);
+  }
+
+  // ---------- apuntar y clasificar ----------
+  const ndc = new THREE.Vector2();
+  function rayFromPointer() {
+    const r = renderer.domElement.getBoundingClientRect();
+    ndc.set(((G.pointer.x - r.left) / r.width) * 2 - 1, -((G.pointer.y - r.top) / r.height) * 2 + 1);
+    raycaster.setFromCamera(ndc, camera);
+    return raycaster.ray;
+  }
+  function panelHole(o, d) {
+    if (d.z >= 0) return null;
+    const t = (PANEL_Z - o.z) / d.z, p = o.clone().addScaledVector(d, t);
+    for (const h of HOLES) if (inHole(h, p.x, p.y)) return { h, p };
+    return null;
+  }
+  function updateAim() {
+    const ray = rayFromPointer();
+    const hole = panelHole(ray.origin, ray.direction);
+    if (hole) { aim.p.copy(hole.p); aim.n.set(0, 0, 1); return; }
+    const hit = raycaster.intersectObjects(targets, false)[0];
+    if (hit && hit.object.userData.zone !== 'ground' || (hit && hit.point.z < 1)) {
+      aim.p.copy(hit.point);
+      aim.n.copy(hit.face ? hit.face.normal : new THREE.Vector3(0, 0, 1)).transformDirection(hit.object.matrixWorld);
+    } else {
+      const t = (PANEL_Z - ray.origin.z) / ray.direction.z;
+      aim.p.copy(ray.origin).addScaledVector(ray.direction, t); aim.n.set(0, 0, 1);
+    }
+  }
+
+  // ---------- partida ----------
+  const ROUTE = [
+    { name: 'Cajón rojo', test: r => (r.kind === 'box' || r.kind === 'ramp') && r.band >= 4 },
+    { name: 'Cajón azul', test: r => (r.kind === 'box' || r.kind === 'ramp') && (r.band === 2 || r.band === 3) },
+    { name: 'Cajón amarillo', test: r => (r.kind === 'box' || r.kind === 'ramp') && r.band <= 1 },
+    { name: 'Agujero del panel', test: r => r.kind === 'hole' && !r.fin },
+    { name: 'Agujero de 100', test: r => r.kind === 'hole' && r.fin },
+    { name: 'Un gancho', test: r => r.kind === 'hook' },
+    { name: 'Boca del sapo', test: r => r.kind === 'sapo' }
+  ];
+  function clearRings() { live.forEach(r => scene.remove(r)); live.length = 0; glows.forEach(g => scene.remove(g)); glows.length = 0; }
+  // el hueco por donde entra la argolla se queda iluminado hasta el siguiente turno
+  const glows = [];
+  function glowMesh(geo, color, op) {
+    const m = new THREE.Mesh(geo, new THREE.MeshBasicMaterial({ color, transparent: true, opacity: op, depthWrite: false, side: THREE.DoubleSide }));
+    m.userData.base = op; m.renderOrder = 6; scene.add(m); glows.push(m); return m;
+  }
+  function lightHole(res) {
+    if (!scene) return;
+    if (res.kind === 'hole' && res.hole) {
+      const h = res.hole;
+      if (h.slot) {
+        const sh = new THREE.Shape(holePath(h).getPoints());
+        glowMesh(new THREE.ShapeGeometry(sh), '#ffc21a', 1).position.z = PANEL_Z - 0.015;
+        const rim = new THREE.Shape(holePath(h, 0.016).getPoints()); rim.holes.push(holePath(h, 0.004));
+        glowMesh(new THREE.ShapeGeometry(rim), '#ffe866', 1).position.z = PANEL_Z + 0.009;
+      } else {
+        glowMesh(new THREE.CircleGeometry(h.r, 32), '#ffc21a', 1).position.set(h.x, h.y, PANEL_Z - 0.015);
+        glowMesh(new THREE.TorusGeometry(h.r + 0.007, 0.009, 8, 40), '#ffe866', 1).position.set(h.x, h.y, PANEL_Z + 0.008);
+      }
+    } else if (res.kind === 'box') {
+      const c = mallaHole(res.band, res.col);
+      const d = glowMesh(new THREE.CircleGeometry(MALLA.r, 32), '#ffc21a', 1); d.rotation.x = -Math.PI / 2; d.position.set(c.x, 0.968, c.z);
+      const r = glowMesh(new THREE.TorusGeometry(MALLA.r + 0.008, 0.009, 8, 40), '#ffe866', 1); r.rotation.x = -Math.PI / 2; r.position.set(c.x, 1.006, c.z);
+    } else if (res.kind === 'sapo') {
+      const d = glowMesh(new THREE.CircleGeometry(FROG.mr * 0.9, 32), '#ffc21a', 1);
+      d.position.copy(FROG.M).addScaledVector(FROG.n, 0.004); d.lookAt(d.position.clone().add(FROG.n)); d.scale.set(1.3, 0.95, 1);
+    }
+  }
+  function banner(t) { floatText(t, stage.clientWidth / 2, stage.clientHeight * 0.42, 'turn'); }
+
+  // cuando la argolla cae al suelo (solo mensaje en pantalla)
+  const MARRANO = '¡Mucho marrano!';
+  function startGame() {
+    try { localStorage.setItem('sapo3d-cfg', JSON.stringify(cfg)); } catch (e) {}
+    const m = cfg.mode, n = m === 'parejas' ? 4 : m === 'practica' ? 1 : cfg.n;
+    G.players = Array.from({ length: n }, (_, i) => ({
+      name: m === 'parejas' ? 'J' + (i + 1) + ' · Pareja ' + 'AB'[i % 2] : n === 1 ? 'Tú' : 'Jugador ' + (i + 1),
+      team: m === 'parejas' ? i % 2 : null, score: 0, thrown: 0, hits: 0, holes: 0, mouths: 0, progress: 0, card: new Set(), turnStart: 0
+    }));
+    G.cur = 0; G.winner = null; G.sudden = null; G.pressing = false;
+    G.period = DIFF[cfg.diff].period * (m === 'contra' ? 0.75 : 1);
+    if (scene) { clearRings(); if (flight) scene.remove(flight.ring); }
+    flight = null;
+    $('over').hidden = true; $('menu').hidden = true;
+    startTurn(true);
+  }
+  function newWind() { const w = DIFF[cfg.diff].wind; G.wind = w ? +((Math.random() * 2 - 1) * w).toFixed(1) : 0; }
+  function startTurn(first) {
+    const P = curP();
+    P.turnStart = P.score; G.turnLeft = turnRings(); G.timerEnd = 0;
+    if (scene) clearRings();
+    newWind(); G.phase = 'aim';
+    updateOverlays(); hud();
+    if (G.sudden) banner('Muerte súbita: ' + P.name);
+    else if (G.players.length > 1) banner('Turno: ' + P.name);
+    else if (first) banner(MODES[cfg.mode].name);
+  }
+  function onFire(now) {
+    const P = curP();
+    if (cfg.mode === 'contra' && !G.timerEnd) G.timerEnd = now + 60000;
+    if (G.turnLeft !== Infinity) G.turnLeft--;
+    P.thrown++;
+  }
+
+  // resultado de cada argolla según el modo
+  function report(res) {
+    if (G.phase === 'over' || !curP()) return;
+    const P = curP(), m = cfg.mode;
+    let txt, cls = '';
+    const base = res.pts ? '+' + res.pts + (res.label ? ' ' + res.label : '') : res.label;
+    if (res.kind === 'box' || res.kind === 'ramp') flashCell(res.band, res.col);
+    lightHole(res);
+    if (res.pts > 0 && m !== 'practica') { P.hits++; if (res.kind !== 'ramp') P.holes++; }
+    if (m === 'practica') { txt = base; cls = res.pts ? (res.pts >= 100 ? 'gold' : '') : 'bad'; }
+    else if (m === 'duelo') {
+      if (res.kind === 'sapo') { P.mouths++; P.score = P.mouths; txt = '¡SAPO!'; cls = 'gold'; if (G.sudden) G.sudden.hit.push(G.cur); }
+      else { txt = res.kind === 'miss' ? res.label : 'No cuenta'; cls = 'bad'; }
+    } else if (m === 'vuelta') {
+      const st = ROUTE[P.progress];
+      if (st && st.test(res)) { P.progress++; P.score = P.progress; txt = '✓ ' + st.name; cls = 'gold'; }
+      else { txt = st ? 'Toca: ' + st.name : res.label; cls = 'bad'; }
+    } else if (m === 'bingo') {
+      if (res.kind === 'box') {
+        const k = res.band * CELLS + res.col;
+        if (!P.card.has(k)) { P.card.add(k); P.score = P.card.size; txt = '¡Casilla ' + res.pts + '!'; cls = 'gold'; }
+        else { txt = 'Ya la tenías'; cls = 'bad'; }
+      } else { txt = res.kind === 'miss' ? res.label : 'Solo por la malla'; cls = 'bad'; }
+    } else {
+      if (res.pts > 0) {
+        if (m === 'meta' && cfg.exact && P.score + res.pts > cfg.meta) { P.score = P.turnStart; G.turnLeft = 0; txt = '¡Te pasaste! Vuelves a ' + P.score; cls = 'bad'; }
+        else { P.score += res.pts; txt = base; cls = res.pts >= 100 ? 'gold' : ''; }
+      } else { txt = res.label; cls = 'bad'; }
+    }
+    if (res.ground) { floatText(MARRANO, stage.clientWidth / 2, stage.clientHeight * 0.5, 'bad marrano'); }
+    else { const sp = screenOf(res.at); floatText(txt, sp.x, sp.y - 28, cls); }
+    updateOverlays(); hud();
+  }
+
+  function afterThrow() {
+    const P = curP(), m = cfg.mode;
+    if (m === 'meta' && (cfg.exact ? P.score === cfg.meta : P.score >= cfg.meta)) return win(G.cur);
+    if (m === 'vuelta' && P.progress >= ROUTE.length) return win(G.cur);
+    if (m === 'bingo' && bingoRows(P) >= BINGO_GOALS[cfg.bingo].rows) return win(G.cur);
+    if (m === 'contra' && G.timerEnd && performance.now() >= G.timerEnd) return endTurn();
+    if (G.turnLeft <= 0) return endTurn();
+    newWind(); G.phase = 'aim'; hud();
+  }
+  function win(i) { G.winner = i; G.phase = 'wait'; hud(); setTimeout(finish, 1300); }
+  function endTurn() { G.phase = 'wait'; hud(); setTimeout(nextTurn, 1300); }
+  function nextTurn() {
+    const m = cfg.mode, n = G.players.length;
+    if (G.sudden) return suddenNext();
+    if (m === 'meta' || m === 'vuelta' || m === 'bingo') { G.cur = (G.cur + 1) % n; return startTurn(); }
+    if (m === 'practica') return startTurn();
+    if (G.cur < n - 1) { G.cur++; return startTurn(); }
+    if (m === 'duelo' && n > 1) {
+      const max = Math.max(...G.players.map(p => p.mouths));
+      const tied = G.players.map((p, i) => i).filter(i => G.players[i].mouths === max);
+      if (tied.length > 1) { G.sudden = { list: tied, idx: 0, hit: [] }; G.cur = tied[0]; return startTurn(); }
+    }
+    finish();
+  }
+  function suddenNext() {
+    const s = G.sudden; s.idx++;
+    if (s.idx < s.list.length) { G.cur = s.list[s.idx]; return startTurn(); }
+    if (s.hit.length === 1) { G.winner = s.hit[0]; return finish(); }
+    if (s.hit.length > 1) s.list = s.hit.slice();
+    s.hit = []; s.idx = 0; G.cur = s.list[0]; startTurn();
+  }
+
+  function record(key, v, higher, unit) {
+    let best = null; try { const x = localStorage.getItem('sapo3d-rec-' + key); best = x == null ? null : +x; } catch (e) {}
+    const better = best == null || (higher ? v > best : v < best);
+    if (better) { try { localStorage.setItem('sapo3d-rec-' + key, String(v)); } catch (e) {} return '¡Nuevo récord en este modo: ' + v + ' ' + unit + '!'; }
+    return 'Récord de este modo: ' + best + ' ' + unit + '.';
+  }
+  function finish() {
+    G.phase = 'over'; updateOverlays(); hud();
+    const m = cfg.mode, ps = G.players, n = ps.length, dk = '-' + cfg.diff;
+    let rows, title = 'Fin de la partida', rec = '';
+    const byScore = () => ps.map((p, i) => ({ p, i })).sort((a, b) => b.p.score - a.p.score);
+    if (m === 'parejas') {
+      const t = [0, 1].map(k => ({ name: 'Pareja ' + 'AB'[k] + (k ? ' (J2 + J4)' : ' (J1 + J3)'), v: teamScore(k) })).sort((a, b) => b.v - a.v);
+      rows = t.map(x => [x.name, x.v + ' pts']).concat(ps.map(p => [p.name, p.score + ' pts']));
+      title = t[0].v === t[1].v ? 'Empate' : 'Gana la ' + t[0].name.split(' (')[0];
+      rec = record('parejas-' + cfg.rings + dk, t[0].v, true, 'puntos');
+    } else if (m === 'meta' || m === 'vuelta' || m === 'bingo') {
+      const w = G.winner;
+      const val = p => m === 'vuelta' ? Math.min(p.progress, 7) + '/7 · ' + p.thrown + ' arg.' : m === 'bingo' ? p.card.size + ' casillas · ' + p.thrown + ' arg.' : p.score + ' pts · ' + p.thrown + ' arg.';
+      const order = ps.map((p, i) => ({ p, i })).sort((a, b) => (b.i === w) - (a.i === w) || b.p.score - a.p.score);
+      rows = order.map(o => [o.p.name, val(o.p)]);
+      title = n === 1 ? (m === 'meta' ? '¡Meta conseguida!' : m === 'vuelta' ? '¡Vuelta completada!' : '¡Bingo!') : 'Gana ' + ps[w].name;
+      const key = m + '-' + (m === 'meta' ? cfg.meta + (cfg.exact ? 'x' : '') : m === 'bingo' ? cfg.bingo : '') + dk;
+      rec = record(key, ps[w].thrown, false, 'argollas');
+    } else if (m === 'duelo') {
+      const order = ps.map((p, i) => ({ p, i })).sort((a, b) => (b.i === G.winner) - (a.i === G.winner) || b.p.mouths - a.p.mouths);
+      rows = order.map(o => [o.p.name, o.p.mouths + ' sapos']);
+      title = n === 1 ? 'Fin del duelo' : 'Gana ' + order[0].p.name;
+      rec = record('duelo' + dk, order[0].p.mouths, true, 'sapos');
+    } else {
+      const order = byScore();
+      rows = order.map(o => [o.p.name, o.p.score + ' pts']);
+      title = n === 1 ? 'Fin de la partida' : (order[0].p.score === order[1].p.score ? 'Empate' : 'Gana ' + order[0].p.name);
+      rec = record(m + (m === 'clasico' ? '-' + cfg.rings : '') + dk, order[0].p.score, true, 'puntos');
+    }
+    $('overT').textContent = title;
+    $('rank').innerHTML = rows.map(r => '<li><span>' + esc(r[0]) + '</span><span>' + esc(r[1]) + '</span></li>').join('');
+    $('rec').textContent = rec; $('over').hidden = false;
+  }
+
+  // casillas iluminadas: cartón del bingo o color objetivo de la vuelta
+  function updateOverlays() {
+    if (!cellOv.length) return;
+    const P = curP(), m = cfg.mode;
+    cellOv.forEach((o, k) => {
+      const band = Math.floor(k / CELLS);
+      if (m === 'bingo' && P && G.phase !== 'menu') { o.visible = P.card.has(k); o.material.color.set('#ffd54a'); o.material.opacity = 0.55; }
+      else if (m === 'vuelta' && P && P.progress <= 2 && G.phase !== 'over') {
+        const want = [[4, 5], [2, 3], [0, 1]][P.progress];
+        o.visible = want.includes(band); o.material.color.set('#ffffff');
+      } else o.visible = false;
+    });
+  }
+
+  // ---------- menú ----------
+  function renderMenu() {
+    $('modes').innerHTML = Object.keys(MODES).map(k => '<button type="button" class="mode" data-mode="' + k + '" aria-pressed="' + (cfg.mode === k) + '"><b>' + MODES[k].name + '</b><small>' + MODES[k].short + '</small></button>').join('');
+    document.querySelectorAll('.seg[data-opt]').forEach(s => {
+      const key = s.dataset.opt;
+      s.innerHTML = OPTS[key].map(([v, t]) => '<button type="button" data-v="' + v + '" aria-pressed="' + (String(cfg[key]) === String(v)) + '">' + t + '</button>').join('');
+    });
+    $('optExact').checked = !!cfg.exact;
+    const m = cfg.mode;
+    $('rowN').hidden = m === 'parejas' || m === 'practica';
+    $('rowR').hidden = !(m === 'clasico' || m === 'meta' || m === 'vuelta' || m === 'bingo' || m === 'parejas');
+    $('rowMeta').hidden = m !== 'meta';
+    $('rowBingo').hidden = m !== 'bingo';
+    $('modeRule').textContent = MODES[m].rule + (m === 'parejas' ? ' Siempre son 4 jugadores.' : '');
+  }
+  function openMenu() {
+    if (flight) { scene.remove(flight.ring); flight = null; }
+    G.phase = 'menu'; G.pressing = false; $('over').hidden = true; $('menu').hidden = false; renderMenu();
+  }
+  $('menu').addEventListener('click', e => {
+    const mb = e.target.closest('.mode');
+    if (mb) { cfg.mode = mb.dataset.mode; renderMenu(); return; }
+    const ob = e.target.closest('.seg[data-opt] button');
+    if (ob) { const key = ob.closest('.seg').dataset.opt, raw = ob.dataset.v; cfg[key] = isNaN(+raw) ? raw : +raw; renderMenu(); }
+  });
+  $('optExact').addEventListener('change', e => { cfg.exact = e.target.checked; });
+  $('play').addEventListener('click', () => { ensureAudio(); startGame(); });
+
+  // ---------- lanzamiento con física de rebotes ----------
+  const GRAV = 9.8, R_N = 0.011, R_E = 0.034;
+  const SHIELD_POLY = [[-HW, 0.96], [HW, 0.96], [HW, 1.70], [0.40, 1.78], [0.40, 2.30], [0.2, 2.335], [-0.2, 2.335], [-0.40, 2.30], [-0.40, 1.78], [-HW, 1.70]];
+  function inPoly(x, y, p) {
+    let c = false;
+    for (let i = 0, j = p.length - 1; i < p.length; j = i++) {
+      const [xi, yi] = p[i], [xj, yj] = p[j];
+      if ((yi > y) !== (yj > y) && x < (xj - xi) * (y - yi) / (yj - yi) + xi) c = !c;
+    }
+    return c;
+  }
+  const UP = new THREE.Vector3(0, 1, 0);
+  let lastClick = 0;
+  // golpe seco de madera: ráfaga de ruido filtrada + golpe grave
+  let noiseBuf = null;
+  function woodKnock(speed) {
+    if (!audio || !G.sound) return;
+    const t = audio.currentTime, vol = Math.min(0.55, 0.08 + 0.09 * speed);
+    if (!noiseBuf) {
+      noiseBuf = audio.createBuffer(1, Math.floor(audio.sampleRate * 0.12), audio.sampleRate);
+      const d = noiseBuf.getChannelData(0); for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+    }
+    const src = audio.createBufferSource(); src.buffer = noiseBuf;
+    const bp = audio.createBiquadFilter(); bp.type = 'bandpass'; bp.frequency.value = 700 + Math.random() * 500; bp.Q.value = 3.5;
+    const g = audio.createGain(); g.gain.setValueAtTime(vol, t); g.gain.exponentialRampToValueAtTime(0.0001, t + 0.09);
+    src.connect(bp); bp.connect(g); g.connect(audio.destination); src.start(t); src.stop(t + 0.12);
+    const o = audio.createOscillator(), og = audio.createGain();
+    o.type = 'sine'; o.frequency.setValueAtTime(190 + Math.random() * 60, t); o.frequency.exponentialRampToValueAtTime(90, t + 0.08);
+    og.gain.setValueAtTime(vol * 0.9, t); og.gain.exponentialRampToValueAtTime(0.0001, t + 0.11);
+    o.connect(og); og.connect(audio.destination); o.start(t); o.stop(t + 0.13);
+  }
+  function bounceSound(speed) {
+    const now = performance.now();
+    if (speed < 0.3 || now - lastClick < 60) return;
+    lastClick = now;
+    woodKnock(speed);
+  }
+
+  function rayToZ(o, d, z) { return o.clone().addScaledVector(d, (z - o.z) / d.z); }
+  // punto al que va la argolla según lo que hay bajo la mira
+  function landingPoint(o, d) {
+    const hole = panelHole(o, d);
+    if (hole) return hole.p;
+    raycaster.set(o, d);
+    const hit = raycaster.intersectObjects(targets, false)[0];
+    if (!hit) return o.clone().addScaledVector(d, 6);
+    if (hit.object.userData.zone === 'panel') {
+      const ph = rayToZ(o, d, HOOK_Z);
+      if (HOOKS.some(k => Math.hypot(ph.x - k.x, ph.y - k.y) < 0.05)) return ph;
+    }
+    if (hit.object.userData.zone === 'frog') { const t = FROG.M.clone().sub(o).dot(FROG.n) / d.dot(FROG.n); if (t > 0) return o.clone().addScaledVector(d, t); }
+    return hit.point.clone();
+  }
+  function launch(L) {
+    const T = 0.6 + P0.distanceTo(L) * 0.12;
+    const v = L.clone().sub(P0).divideScalar(T); v.y += 0.5 * GRAV * T;
+    return { T, v };
+  }
+  function fire(now) {
+    updateAim();
+    const s = sigmaFor(meterVal(now));
+    const target = aim.p.clone().add(new THREE.Vector3(gauss() * s, gauss() * s, 0));
+    const d = target.sub(camera.position).normalize();
+    const L = landingPoint(camera.position.clone(), d);
+    const ring = new THREE.Mesh(ringGeo, ringMat); ring.castShadow = true;
+    ring.position.copy(P0); scene.add(ring);
+    const { v } = launch(L);
+    flight = {
+      ring, pos: P0.clone(), vel: v, t: 0, flying: true, rest: 0, contact: null, passed: null,
+      spin: new THREE.Vector3(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize(), spinSpeed: 6 + Math.random() * 6
+    };
+    G.phase = 'flying'; G.pressing = false; onFire(now);
+    sfx('throw'); hud();
+  }
+
+  function screenOf(v) {
+    const p = v.clone().project(camera);
+    return { x: (p.x + 1) / 2 * stage.clientWidth, y: (1 - p.y) / 2 * stage.clientHeight };
+  }
+
+  // contacto con un plano: n normal, d distancia actual del centro al plano
+  function planeHit(f, n, d, r, e, fric, h, kind) {
+    if (d >= r) return false;
+    f.pos.addScaledVector(n, r - d);
+    const vn = f.vel.dot(n);
+    if (vn < 0) {
+      bounceSound(-vn);
+      if (-vn < 0.35) f.vel.addScaledVector(n, -vn);
+      else f.vel.addScaledVector(n, -vn * (1 + e));
+      f.flying = false;
+    }
+    const vt = f.vel.clone().addScaledVector(n, -f.vel.dot(n));
+    f.vel.addScaledVector(vt, -Math.min(1, fric * h));
+    f.contact = kind; f.contactN = n.clone();
+    return true;
+  }
+
+
+  function stepPhys(f, h) {
+    if (f.hooked || f.sapo || f.dropped) {   // ya resuelta: solo cae escondida
+      if (!f.hooked) { f.pos.addScaledVector(f.vel, h); f.vel.y -= GRAV * h; }
+      return;
+    }
+    const prevZ = f.pos.z, prevX = f.pos.x, prevY = f.pos.y;
+    f.pos.addScaledVector(f.vel, h); f.pos.y -= 0.5 * GRAV * h * h;
+    f.vel.y -= GRAV * h;
+    if (f.flying && G.wind) f.vel.x += G.wind * h;
+    f.contact = null;
+    const p = f.pos, v = f.vel;
+
+    // ganchos: el gancho pasa por dentro de la argolla
+    if (!f.passed && prevZ >= HOOK_Z && p.z < HOOK_Z) {
+      const tt = (prevZ - HOOK_Z) / (prevZ - p.z), cx = prevX + (p.x - prevX) * tt, cy = prevY + (p.y - prevY) * tt;
+      const k = HOOKS.find(hk => Math.hypot(cx - hk.x, cy - hk.y) < 0.025);
+      if (k) {
+        f.hooked = k; v.set(0, 0, 0);
+        p.set(k.x, k.y - 0.022, HOOK_Z + 0.004);
+        report({ kind: 'hook', pts: k.pts, label: '¡Gancho!', at: p.clone() }); sfx('fin');
+        return;
+      }
+    }
+    // boca del sapo: gana la partida
+    const mrel = p.clone().sub(FROG.M), mdn = mrel.dot(FROG.n);
+    const mprev = (prevX - FROG.M.x) * FROG.n.x + (prevY - FROG.M.y) * FROG.n.y + (prevZ - FROG.M.z) * FROG.n.z;
+    if (mprev >= 0 && mdn < 0 && v.dot(FROG.n) < 0 && mrel.addScaledVector(FROG.n, -mdn).length() < FROG.mr) {
+      f.sapo = true; f.sapoT = f.t; v.multiplyScalar(0.15);
+      report({ kind: 'sapo', pts: SAPO_PTS, label: '¡SAPO!', at: p.clone() }); sfx('fin');
+      return;
+    }
+    // cuerpo del sapo (rebota)
+    FROG.spheres.forEach(sp => {
+      const dv = p.clone().sub(sp.c), dist = dv.length();
+      if (dist < sp.r + R_E && dist > 1e-4) planeHit(f, dv.divideScalar(dist), dist - sp.r, R_E, 0.4, 2.0, h, 'frog');
+    });
+
+    // peana del sapo: la argolla se apoya encima
+    { const dx = p.x / 0.172, dz = (p.z - FROG.Z - 0.01) / 0.15, top = 1.0 + FROG.DY + 0.01;
+      if (dx * dx + dz * dz < 1 && p.y < top + R_N + 0.02 && p.y > 1.0) planeHit(f, UP, p.y - top, R_N, 0.25, 6.0, h, 'frog'); }
+    // panel trasero: atraviesa por agujero o rebota
+    if (prevZ >= PANEL_Z - 0.005 && p.z < PANEL_Z + R_E && p.z > PANEL_Z - 0.06 && v.z < 0 && inPoly(p.x, p.y, SHIELD_POLY)) {
+      const tc = v.z < 0 ? (PANEL_Z - p.z) / v.z : 0, cx = p.x + v.x * tc, cy = p.y + v.y * tc;
+      const hl = HOLES.find(hh => inHole(hh, cx, cy));
+      if (hl) {
+        if (!f.passed) {
+          f.passed = hl; f.passedAt = f.t; v.multiplyScalar(0.25);
+          report({ kind: 'hole', pts: hl.pts, fin: !!hl.fin, hole: hl, label: hl.slot ? '¡Ranura!' : hl.fin ? '¡100!' : '', at: new THREE.Vector3(hl.x, hl.y, PANEL_Z) }); sfx(hl.fin || hl.slot ? 'fin' : 'hole');
+        }
+      } else if (!f.passed) {
+        bounceSound(-v.z);
+        p.z = PANEL_Z + R_E; v.z = -v.z * 0.32; v.x *= 0.8; v.y *= 0.8; f.flying = false;
+      }
+    }
+    if (f.passed) { if (p.y < 0.02) { p.y = 0.02; v.set(0, 0, 0); } return; }
+
+    // laterales (de dentro hacia fuera)
+    const ax = Math.abs(p.x);
+    if (ax > HW + 0.015 - R_E && Math.abs(prevX) <= HW + 0.015 - R_E + 0.002 && ax < HW + 0.07 && p.z > BACK_Z && p.z < ZF + 0.03) {
+      const top = 1.08;
+      if (p.y < top && p.y > 0.1 && Math.sign(p.x) * v.x > 0) { bounceSound(Math.abs(v.x)); p.x = Math.sign(p.x) * (HW + 0.015 - R_E); v.x = -v.x * 0.4; f.flying = false; }
+    }
+
+    // cara delantera vertical: la argolla rebota y cae directa al suelo
+    if (Math.abs(p.x) < HW + 0.02 && p.y > 0.12 && p.y < 1.0 && prevZ >= ZF + R_E && p.z < ZF + R_E && v.z < 0) {
+      bounceSound(-v.z); p.z = ZF + R_E; v.z = -v.z * 0.22; v.x *= 0.7; v.y *= 0.5; f.flying = false;
+    }
+    // malla: si cae en un agujero, baja a su cajón de color
+    if (Math.abs(p.x) < HW && p.z > PANEL_Z && p.z < ZF) {
+      const d = p.y - 1.0;
+      if (p.z > MALLA.z0 && d < R_N + 0.004 && d > -0.03 && v.y < 0) {
+        const i = Math.min(5, Math.max(0, Math.floor((p.z - MALLA.z0) / MALLA.dz)));
+        const j = Math.min(CELLS - 1, Math.max(0, Math.floor((p.x + BW / 2) / (BW / CELLS))));
+        const c = mallaHole(i, j);
+        if (Math.hypot(p.x - c.x, p.z - c.z) <= MALLA.r - 0.012) {
+          f.dropped = { i, j }; f.dropT = f.t; v.set(0, -1.2, 0); p.x = c.x; p.z = c.z;
+          sfx('hole');
+          return;
+        }
+      }
+      if (d > -0.03) planeHit(f, UP, d, R_N, 0.3, 6.0, h, 'malla');
+    }
+    // suelo
+    planeHit(f, UP, p.y, R_N, 0.3, 5.0, h, 'ground');
+  }
+
+  // argolla que baja por el agujero de la malla y aparece en su cajón de color
+  function dropToBox(f) {
+    const { i, j } = f.dropped, pts = BANDS[i].vals[j];
+    const pos = new THREE.Vector3(cellX(j), cellY(i), ZF + 0.035);
+    f.ring.position.copy(pos); f.ring.quaternion.identity();
+    f.ring.visible = true; f.ring.scale.setScalar(0.2);
+    pops.push({ mesh: f.ring, t0: performance.now() });
+    report({ kind: 'box', band: i, col: j, pts, label: 'Cajón', at: pos.clone() }); sfx('land');
+  }
+
+  function settle(f) {
+    flight = null;
+    const pos = f.pos;
+    if (f.passed || f.sapo) scene.remove(f.ring);
+    else if (f.hooked) live.push(f.ring);
+    else if (f.dropped) { dropToBox(f); live.push(f.ring); }
+    else {
+      const ground = f.contact !== 'malla' && f.contact !== 'frog';
+      const name = f.contact === 'malla' ? 'No entra' : f.contact === 'frog' ? 'Sobre el sapo' : pos.z > 0.85 ? 'Corta' : 'Fuera';
+      report({ kind: 'miss', pts: 0, label: name, ground, at: pos.clone() }); sfx('miss');
+      live.push(f.ring);
+    }
+    while (live.length > 14) scene.remove(live.shift());
+    if (G.phase === 'flying') afterThrow();
+  }
+
+  const qTmp = new THREE.Quaternion(), oTmp = new THREE.Object3D();
+  function updateFlight(dt) {
+    const f = flight; if (!f) return;
+    const n = 8, h = dt / n;
+    for (let i = 0; i < n; i++) stepPhys(f, h);
+    f.t += dt;
+    const r = f.ring;
+    r.position.copy(f.pos);
+    if (f.hooked) { r.quaternion.identity(); return settle(f); }
+    if (f.dropped) { if (f.t - f.dropT > 0.12) r.visible = false; if (f.t - f.dropT > 0.45) settle(f); return; }
+    if (f.sapo) { if (f.t - f.sapoT > 0.1) r.visible = false; if (f.t - f.sapoT > 0.5) settle(f); return; }
+    if (f.flying) {
+      oTmp.position.copy(f.pos); oTmp.lookAt(f.pos.clone().add(f.vel)); r.quaternion.copy(oTmp.quaternion);
+      r.rotateX(Math.sin(f.t * 11) * 0.3);
+    } else if (f.contact && f.contactN) {
+      oTmp.position.copy(f.pos); oTmp.lookAt(f.pos.clone().add(f.contactN));
+      r.quaternion.slerp(oTmp.quaternion, 1 - Math.exp(-12 * dt));
+    } else {
+      qTmp.setFromAxisAngle(f.spin, f.spinSpeed * dt); r.quaternion.premultiply(qTmp);
+    }
+    const speed = f.vel.length();
+    if (f.contact && speed < 0.1) f.rest += dt; else f.rest = 0;
+    if (f.passed && f.t - f.passedAt > 0.7) return settle(f);
+    if (f.rest > 0.3 || f.t > 6 || f.pos.y < -1) settle(f);
+  }
+
+  // efectos: argolla que aparece en el cajón y destello de la casilla
+  const pops = [], flashes = [];
+  function flashCell(i, j) {
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(BW / CELLS - 0.01, BH - 0.03), new THREE.MeshBasicMaterial({ color: '#fff3a6', transparent: true, opacity: 0.95, depthWrite: false }));
+    m.position.set(cellX(j), cellY(i), ZF + 0.03);
+    scene.add(m); flashes.push({ mesh: m, t0: performance.now() });
+  }
+  function updateFx(now) {
+    glows.forEach(g => { g.material.opacity = g.userData.base * (0.6 + 0.4 * (0.5 + 0.5 * Math.sin(now / 170))); });
+    for (let k = pops.length - 1; k >= 0; k--) {
+      const e = Math.min(1, (now - pops[k].t0) / 260);
+      pops[k].mesh.scale.setScalar(0.2 + 0.8 * (1 - Math.pow(1 - e, 3)) + Math.sin(e * Math.PI) * 0.25);
+      if (e >= 1) { pops[k].mesh.scale.setScalar(1); pops.splice(k, 1); }
+    }
+    for (let k = flashes.length - 1; k >= 0; k--) {
+      const e = (now - flashes[k].t0) / 1800;
+      flashes[k].mesh.material.opacity = 0.95 * Math.max(0, 1 - e * e) * (0.55 + 0.45 * Math.cos(e * 24));
+      if (e >= 1) { scene.remove(flashes[k].mesh); flashes.splice(k, 1); }
+    }
+  }
+
+  // ---------- entrada ----------
+  function setPointer(e) { G.pointer.x = e.clientX; G.pointer.y = e.clientY - (e.pointerType === 'touch' ? 46 : 0); G.hasAim = true; }
+  function bindInput() {
+    const el = renderer.domElement;
+    el.addEventListener('pointermove', e => { if (G.phase === 'aim') setPointer(e); });
+    el.addEventListener('pointerdown', e => {
+      if (G.phase !== 'aim') return;
+      ensureAudio(); setPointer(e);
+      G.pressing = true; G.pressT0 = performance.now();
+      try { el.setPointerCapture(e.pointerId); } catch (err) {}
+    });
+    el.addEventListener('pointerup', e => {
+      if (!G.pressing || G.phase !== 'aim') { G.pressing = false; return; }
+      setPointer(e); fire(performance.now());
+    });
+    el.addEventListener('pointercancel', () => { G.pressing = false; });
+  }
+  $('reset').addEventListener('click', () => { if (G.players.length) startGame(); });
+  $('again').addEventListener('click', () => startGame());
+  $('overMenu').addEventListener('click', openMenu);
+  $('menuBtn').addEventListener('click', openMenu);
+  $('snd').addEventListener('click', () => { G.sound = !G.sound; $('snd').textContent = 'Sonido: ' + (G.sound ? 'sí' : 'no'); ensureAudio(); });
+
+  // ---------- bucle ----------
+  let last = performance.now();
+  function frame(now) {
+    const dt = Math.min(0.05, (now - last) / 1000); last = now;
+    clouds.forEach(c => { c.position.x += c.userData.v * dt; if (c.position.x > 30) c.position.x = -30; });
+
+    updateFlight(dt); updateFx(now);
+    if (cfg.mode === 'contra' && G.timerEnd && G.phase !== 'menu' && G.phase !== 'over') {
+      $('hInfo').textContent = infoLine(now);
+      if (now >= G.timerEnd && G.phase === 'aim') { G.pressing = false; endTurn(); }
+    }
+    if (cfg.mode === 'vuelta') cellOv.forEach(o => { if (o.visible) o.material.opacity = 0.12 + 0.3 * (0.5 + 0.5 * Math.sin(now / 220)); });
+    if (cfg.mode === 'practica' && G.phase === 'aim' && G.hasAim) {
+      const o = camera.position, L = landingPoint(o.clone(), aim.p.clone().sub(o).normalize()), { T, v } = launch(L);
+      const pa = trajLine.geometry.attributes.position;
+      for (let k = 0; k < pa.count; k++) { const t = T * k / (pa.count - 1); pa.setXYZ(k, P0.x + v.x * t, P0.y + v.y * t - 0.5 * GRAV * t * t, P0.z + v.z * t); }
+      pa.needsUpdate = true; trajLine.computeLineDistances(); trajLine.visible = true;
+    } else if (trajLine) trajLine.visible = false;
+
+    if (G.phase === 'aim' && G.hasAim) {
+      updateAim();
+      aimGroup.visible = true;
+      aimGroup.position.copy(aim.p).addScaledVector(aim.n, 0.012);
+      aimGroup.lookAt(aimGroup.position.clone().add(aim.n));
+      const rad = G.pressing ? Math.max(0.02, sigmaFor(meterVal(now)) * 1.6) : 0.0001;
+      aimBig.scale.setScalar(rad); aimBig.visible = G.pressing;
+    } else aimGroup.visible = false;
+
+    const th = $('thumb');
+    th.style.left = (meterVal(now) * 100).toFixed(1) + '%';
+    th.classList.toggle('live', G.pressing);
+
+    renderer.render(scene, camera);
+    requestAnimationFrame(frame);
+  }
+
+  // ---------- arranque ----------
+  renderMenu();
+  const fontsReady = document.fonts ? Promise.race([
+    Promise.all([document.fonts.load('800 64px Nunito'), document.fonts.load('400 60px "Alfa Slab One"')]),
+    new Promise(r => setTimeout(r, 1500))
+  ]).catch(() => {}) : Promise.resolve();
+  fontsReady.then(() => {
+    try { buildScene(); bindInput(); requestAnimationFrame(frame); }
+    catch (e) { $('loading').hidden = false; $('loading').textContent = 'Tu navegador no pudo iniciar el 3D (WebGL).'; }
+  });
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+  window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+}
+</script>
+</body>
+</html>

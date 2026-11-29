@@ -1,0 +1,13 @@
+Componentes de terceros incluidos en este proyecto
+
+- three.js r128 (three.min.js)
+  Licencia MIT. Copyright (c) 2010-2021 los autores de three.js.
+  https://github.com/mrdoob/three.js
+
+- Nunito (fonts/Nunito.woff2)
+  SIL Open Font License 1.1. Copyright 2014 The Nunito Project Authors.
+  https://openfontlicense.org
+
+- Alfa Slab One (fonts/AlfaSlabOne-400.woff2)
+  SIL Open Font License 1.1. Copyright 2011 The Alfa Slab One Project Authors.
+  https://openfontlicense.org
