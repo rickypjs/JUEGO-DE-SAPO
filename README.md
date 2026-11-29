@@ -13,7 +13,7 @@ El récord de cada modo y dificultad se muestra en el menú y durante la partida
 1. Abre el juego → **Modos** → pestaña **En línea (2 jugadores)**.
 2. Uno pulsa **Crear sala** y comparte el código o el enlace (botón *Compartir enlace*).
 3. El otro abre el enlace, o escribe el código y pulsa **Unirme a una sala**.
-4. El anfitrión elige el modo (Clásico, A meta, La vuelta, Bingo o Duelo) y pulsa **Jugar**. Cada uno lanza en su turno desde su aparato y ve en vivo la puntería y la argolla del otro.
+4. El anfitrión elige el modo (Clásico, A meta, La vuelta, Bingo o Duelo) y pulsa **Jugar**. Cada uno lanza en su turno desde su aparato y ve en vivo la puntería y la argolla del otro. Arriba aparecen los dos marcadores, cada uno con el nombre de su jugador, y se resalta el de quien lanza.
 
 La conexión es directa entre los dos aparatos (PeerJS); la salas se anuncian con el servidor público de PeerJS, así que hace falta internet.
 

@@ -81,6 +81,16 @@ button:focus-visible{outline:3px solid var(--accent);outline-offset:2px}
 .thumb{position:absolute;top:-2px;bottom:-2px;width:6px;margin-left:-3px;border-radius:3px;background:#fff;box-shadow:0 0 0 2px #111;left:50%;opacity:.4}
 .thumb.live{opacity:1}
 .hint{margin:0;font-weight:700;font-size:.88rem;opacity:.95}
+.pb{position:absolute;top:10px;width:96px;color:#fff;background:rgba(10,22,28,.62);border-radius:12px;padding:8px 6px;display:flex;flex-direction:column;align-items:center;gap:5px;text-align:center;pointer-events:none;border:2px solid transparent;transition:border-color .2s,background .2s}
+.pb-0{left:8px}.pb-1{right:8px}
+.pb.act{border-color:#ffd24a;background:rgba(10,22,28,.84)}
+.pb-name{font-weight:800;font-size:.74rem;line-height:1.15;overflow-wrap:anywhere}
+.pb-lbl{font-weight:800;font-size:.58rem;text-transform:uppercase;letter-spacing:.1em;opacity:.85}
+.pb-pts{font-family:var(--font-display);font-size:1.55rem;line-height:1;font-variant-numeric:tabular-nums}
+.pb-wait{font-size:.62rem;font-weight:800;opacity:.75;text-transform:uppercase;letter-spacing:.08em}
+.pb .pill{font-size:.6rem;padding:1px 7px}
+.hud-c{position:absolute;top:10px;left:50%;transform:translateX(-50%);max-width:calc(100% - 232px);color:#fff;background:rgba(10,22,28,.55);border-radius:10px;padding:4px 8px;font-weight:800;font-size:.66rem;line-height:1.25;text-align:center;white-space:pre-line;pointer-events:none}
+.stage.online .hud-l,.stage.online .hud-r{display:none}
 .hud-info{font-weight:800;font-size:.68rem;line-height:1.25;opacity:.95;white-space:pre-line;overflow-wrap:anywhere}
 .inf{font-weight:800;font-size:.75rem;line-height:1.2}
 .menu{position:absolute;inset:0;background:rgba(8,14,10,.55);overflow:auto;padding:14px;display:grid;justify-items:center;align-items:start;z-index:5}
@@ -185,6 +195,9 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
         <span class="hud-pts" id="hMain">0</span>
         <div class="hud-info" id="hInfo"></div>
       </div>
+      <div class="pb pb-0" id="pb0" hidden></div>
+      <div class="pb pb-1" id="pb1" hidden></div>
+      <div class="hud-c" id="hudC" hidden></div>
       <div class="floats" id="floats"></div>
       <div class="hud-bot">
         <div class="meter"><span>Pulso</span><div class="track" aria-hidden="true"><div class="thumb" id="thumb"></div></div></div>
@@ -399,6 +412,20 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
     if (tr === Infinity) r += '<span class="inf">∞<br>' + P.thrown + ' lanz.</span>';
     else for (let i = 0; i < tr; i++) r += '<span class="ring' + (i < tr - G.turnLeft ? ' used' : '') + '"></span>';
     $('rings').innerHTML = r;
+    const online = !!G.online;
+    $('stage').classList.toggle('online', online);
+    $('pb0').hidden = $('pb1').hidden = $('hudC').hidden = !online;
+    if (online) {
+      G.players.forEach((p, i) => {
+        const act = i === G.cur && G.phase !== 'over', mv = mainValue(p), el = $('pb' + i);
+        let rings = '';
+        if (act && tr !== Infinity) for (let k = 0; k < tr; k++) rings += '<span class="ring' + (k < tr - G.turnLeft ? ' used' : '') + '"></span>';
+        el.className = 'pb pb-' + i + (act ? ' act' : '');
+        el.innerHTML = '<div class="pb-name">' + esc(p.name) + '</div><div class="pb-lbl">' + mv[0] + '</div><div class="pb-pts">' + mv[1] + '</div>' +
+          (act ? '<span class="pill">Lanza</span><div class="rings">' + rings + '</div>' : '<div class="pb-wait">' + (G.phase === 'over' ? 'Fin' : 'Espera') + '</div>');
+      });
+      $('hudC').textContent = infoLine(performance.now());
+    }
     const multi = G.players.length > 1;
     $('hPl').textContent = G.phase === 'over' ? 'Fin' : (multi ? 'Turno: ' : '') + P.name;
     const mv = mainValue(P); $('hLbl').textContent = mv[0]; $('hMain').textContent = mv[1];
