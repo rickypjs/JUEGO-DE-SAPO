@@ -248,7 +248,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
           <p class="rule" id="modeRule"></p>
           <p class="rule rec-line" id="modeRec" hidden></p>
           <div class="menu-actions"><button type="button" class="btn primary" id="play">Jugar</button></div>
-          <p class="ver" id="ver">Versión 4 · marcador sobre el juego, en línea y récords</p>
+          <p class="ver" id="ver">Versión 5 · lanzamiento seguido, sin esperar</p>
         </div>
       </div>
     </section>
@@ -534,7 +534,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
   let renderer, scene, camera, raycaster, targets = [], aimGroup, aimBig, ringGeo, ringMat, clouds = [];
   const P0 = new THREE.Vector3();
   const live = [];          // argollas en escena del turno actual
-  let flight = null;
+  const flights = []; let ringSeq = 0;      // argollas en el aire: se pueden lanzar varias seguidas, sin esperar
   const aim = { p: new THREE.Vector3(0, 1.6, PANEL_Z), n: new THREE.Vector3(0, 0, 1) };
 
   function canvasTex(w, h, draw) {
@@ -892,7 +892,9 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
   // ---------- juego en línea (conexión directa entre los dos aparatos con PeerJS) ----------
   const ONLINE_MODES = ['clasico', 'meta', 'vuelta', 'bingo', 'duelo'];
   const NET = { peer: null, conn: null, role: null, code: '', other: '', msg: '', bad: false, gen: 0, timer: null, lastRx: 0, replied: false };
-  let menuTab = 'local', confirmExit = false, remoteAim = null, rRing = null, rGoal = null, lastAimSend = 0;
+  let menuTab = 'local', confirmExit = false, remoteAim = null, lastAimSend = 0;
+  const remoteRings = new Map();   // argollas del rival (id → { mesh, goal })
+  function clearFlights() { flights.forEach(f => scene.remove(f.ring)); flights.length = 0; remoteRings.forEach(r => scene.remove(r.mesh)); remoteRings.clear(); }
   const vTmp = new THREE.Vector3(), qTmp2 = new THREE.Quaternion();
   const myTurn = () => !G.online || G.cur === G.online.me;
   const ALPHA = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
@@ -963,8 +965,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
     if (!NET.role) return;
     const playing = !!G.online && G.phase !== 'menu';
     netClose(); G.online = null; confirmExit = false;
-    if (flight) { scene.remove(flight.ring); flight = null; }
-    if (rRing) { scene.remove(rRing); rRing = null; }
+    clearFlights();
     $('reset').hidden = false;
     if (playing) {
       G.phase = 'over'; hud();
@@ -1006,26 +1007,28 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
       case 'menu': menuTab = 'online'; openMenu(); break;
       case 'bye': netLost('El otro jugador salió de la partida.'); break;
       case 'aim': remoteAim = m; break;
-      case 'fire':
+      case 'fire': {
         if (!G.online || G.cur === G.online.me) break;
-        rRing = new THREE.Mesh(ringGeo, ringMat); rRing.castShadow = true; rRing.position.copy(P0); scene.add(rRing); rGoal = null;
-        G.phase = 'flying'; G.pressing = false; onFire(performance.now()); sfx('throw'); hud(); break;
-      case 'pos': rGoal = m; break;
+        const mesh = new THREE.Mesh(ringGeo, ringMat); mesh.castShadow = true; mesh.position.copy(P0); scene.add(mesh);
+        remoteRings.set(m.id, { mesh, goal: null });
+        G.pressing = false; onFire(performance.now()); G.phase = G.turnLeft > 0 ? 'aim' : 'flying'; sfx('throw'); hud(); break;
+      }
+      case 'pos': { const r = remoteRings.get(m.id); if (r) r.goal = m; break; }
       case 'rep': {
         const r = Object.assign({}, m.r); r.at = new THREE.Vector3().fromArray(r.at); if (r.hi >= 0) r.hole = HOLES[r.hi]; delete r.hi;
         applyReport(r);
         sfx(r.kind === 'miss' ? 'miss' : (r.fin || r.kind === 'hook' || r.kind === 'sapo') ? 'fin' : r.kind === 'hole' ? 'hole' : 'land'); break;
       }
       case 'settle': {
-        const f = m.f;
-        if (rRing) {
-          rRing.position.fromArray(f.pos); rRing.quaternion.fromArray(f.q); rGoal = null;
-          if (f.keep) { rRing.visible = true; if (f.pop) { rRing.scale.setScalar(0.2); pops.push({ mesh: rRing, t0: performance.now() }); } live.push(rRing); }
-          else scene.remove(rRing);
-          rRing = null;
+        const f = m.f, r = remoteRings.get(m.id);
+        if (r) {
+          const mesh = r.mesh; remoteRings.delete(m.id);
+          mesh.position.fromArray(f.pos); mesh.quaternion.fromArray(f.q);
+          if (f.keep) { mesh.visible = true; if (f.pop) { mesh.scale.setScalar(0.2); pops.push({ mesh, t0: performance.now() }); } live.push(mesh); }
+          else scene.remove(mesh);
         }
         while (live.length > 14) scene.remove(live.shift());
-        if (G.phase === 'flying') afterThrow();
+        afterThrow();
         break;
       }
     }
@@ -1080,7 +1083,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
     G.online = opts.online || null;
     rngS = ((opts.seed != null ? opts.seed : Math.random() * 4294967296) >>> 0) || 1;
     remoteAim = null; confirmExit = false; resetOverButtons();
-    if (rRing) { scene.remove(rRing); rRing = null; }
+    if (scene) clearFlights();
     $('reset').hidden = !!(G.online && G.online.me === 1);
     const m = cfg.mode, n = G.online ? 2 : m === 'parejas' ? 4 : m === 'practica' ? 1 : cfg.n;
     G.players = Array.from({ length: n }, (_, i) => ({
@@ -1090,15 +1093,14 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
     }));
     G.cur = 0; G.winner = null; G.sudden = null; G.pressing = false;
     G.period = DIFF[cfg.diff].period * (m === 'contra' ? 0.75 : 1);
-    if (scene) { clearRings(); if (flight) scene.remove(flight.ring); }
-    flight = null;
+    if (scene) clearRings();
     $('over').hidden = true; $('menu').hidden = true;
     startTurn(true);
   }
   function newWind() { const w = DIFF[cfg.diff].wind; G.wind = w ? +((rng() * 2 - 1) * w).toFixed(1) : 0; }
   function startTurn(first) {
     const P = curP();
-    P.turnStart = P.score; G.turnLeft = turnRings(); G.timerEnd = 0; remoteAim = null;
+    P.turnStart = P.score; G.turnLeft = turnRings(); G.timerEnd = 0; remoteAim = null; G.bust = false;
     if (scene) clearRings();
     newWind(); G.phase = 'aim';
     updateOverlays(); hud();
@@ -1111,6 +1113,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
     if (cfg.mode === 'contra' && !G.timerEnd) G.timerEnd = now + 60000;
     if (G.turnLeft !== Infinity) G.turnLeft--;
     P.thrown++;
+    newWind();        // viento de la próxima argolla
   }
 
   // resultado de cada argolla según el modo
@@ -1142,8 +1145,9 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
         else { txt = 'Ya la tenías'; cls = 'bad'; }
       } else { txt = res.kind === 'miss' ? res.label : 'Solo por la malla'; cls = 'bad'; }
     } else {
-      if (res.pts > 0) {
-        if (m === 'meta' && cfg.exact && P.score + res.pts > cfg.meta) { P.score = P.turnStart; G.turnLeft = 0; txt = '¡Te pasaste! Vuelves a ' + P.score; cls = 'bad'; }
+      if (G.bust) { txt = 'Turno perdido'; cls = 'bad'; }
+      else if (res.pts > 0) {
+        if (m === 'meta' && cfg.exact && P.score + res.pts > cfg.meta) { P.score = P.turnStart; G.turnLeft = 0; G.bust = true; txt = '¡Te pasaste! Vuelves a ' + P.score; cls = 'bad'; }
         else { P.score += res.pts; txt = base; cls = res.pts >= 100 ? 'gold' : ''; }
       } else { txt = res.label; cls = 'bad'; }
     }
@@ -1152,14 +1156,17 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
     updateOverlays(); hud();
   }
 
+  function pendingRings() { return G.online && G.cur !== G.online.me ? remoteRings.size : flights.length; }
+  // se llama cada vez que una argolla termina de caer (las demás pueden seguir en el aire)
   function afterThrow() {
+    if (G.phase === 'wait' || G.phase === 'over' || G.phase === 'menu') return;
     const P = curP(), m = cfg.mode;
     if (m === 'meta' && (cfg.exact ? P.score === cfg.meta : P.score >= cfg.meta)) return win(G.cur);
     if (m === 'vuelta' && P.progress >= ROUTE.length) return win(G.cur);
     if (m === 'bingo' && bingoRows(P) >= BINGO_GOALS[cfg.bingo].rows) return win(G.cur);
     if (m === 'contra' && G.timerEnd && performance.now() >= G.timerEnd) return endTurn();
-    if (G.turnLeft <= 0) return endTurn();
-    newWind(); G.phase = 'aim'; hud();
+    if (G.turnLeft <= 0) { if (G.phase === 'aim') G.phase = 'flying'; if (pendingRings() === 0) return endTurn(); }
+    hud();
   }
   function win(i) { G.winner = i; G.phase = 'wait'; hud(); setTimeout(finish, 1300); }
   function endTurn() { G.phase = 'wait'; hud(); setTimeout(nextTurn, 1300); }
@@ -1273,8 +1280,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
     recDirty = true; { const rl = recLine(); $('modeRec').hidden = !rl; $('modeRec').textContent = rl ? rl.replace('Récord:', 'Tu récord con esta configuración:') : ''; }
   }
   function openMenu() {
-    if (flight) { scene.remove(flight.ring); flight = null; }
-    if (rRing) { scene.remove(rRing); rRing = null; }
+    clearFlights();
     G.phase = 'menu'; G.pressing = false; $('over').hidden = true; $('menu').hidden = false;
     if (NET.role) menuTab = 'online';
     renderMenu();
@@ -1358,12 +1364,14 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
     const ring = new THREE.Mesh(ringGeo, ringMat); ring.castShadow = true;
     ring.position.copy(P0); scene.add(ring);
     const { v } = launch(L);
-    flight = {
-      ring, pos: P0.clone(), vel: v, t: 0, flying: true, rest: 0, contact: null, passed: null,
+    const f = {
+      id: ++ringSeq, ring, pos: P0.clone(), vel: v, t: 0, flying: true, rest: 0, contact: null, passed: null, wind: G.wind,
       spin: new THREE.Vector3(Math.random() - .5, Math.random() - .5, Math.random() - .5).normalize(), spinSpeed: 6 + Math.random() * 6
     };
-    G.phase = 'flying'; G.pressing = false; onFire(now);
-    if (G.online) netSend({ t: 'fire' });
+    flights.push(f);
+    G.pressing = false; onFire(now);
+    G.phase = G.turnLeft > 0 ? 'aim' : 'flying';      // si quedan argollas, ya se puede apuntar la siguiente
+    if (G.online) netSend({ t: 'fire', id: f.id });
     sfx('throw'); hud();
   }
 
@@ -1398,7 +1406,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
     const prevZ = f.pos.z, prevX = f.pos.x, prevY = f.pos.y;
     f.pos.addScaledVector(f.vel, h); f.pos.y -= 0.5 * GRAV * h * h;
     f.vel.y -= GRAV * h;
-    if (f.flying && G.wind) f.vel.x += G.wind * h;
+    if (f.flying && f.wind) f.vel.x += f.wind * h;
     f.contact = null;
     const p = f.pos, v = f.vel;
 
@@ -1487,7 +1495,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
   }
 
   function settle(f) {
-    flight = null;
+    const k = flights.indexOf(f); if (k < 0) return; flights.splice(k, 1);
     const pos = f.pos;
     if (f.passed || f.sapo) scene.remove(f.ring);
     else if (f.hooked) live.push(f.ring);
@@ -1499,15 +1507,15 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
       live.push(f.ring);
     }
     if (G.online) {
-      netSend({ t: 'settle', f: { keep: !(f.passed || f.sapo), pos: f.ring.position.toArray(), q: f.ring.quaternion.toArray(), pop: !!f.dropped } });
+      netSend({ t: 'settle', id: f.id, f: { keep: !(f.passed || f.sapo), pos: f.ring.position.toArray(), q: f.ring.quaternion.toArray(), pop: !!f.dropped } });
     }
     while (live.length > 14) scene.remove(live.shift());
-    if (G.phase === 'flying') afterThrow();
+    afterThrow();
   }
 
   const qTmp = new THREE.Quaternion(), oTmp = new THREE.Object3D();
-  function updateFlight(dt) {
-    const f = flight; if (!f) return;
+  function updateFlight(dt) { for (const f of flights.slice()) stepFlight(f, dt); }
+  function stepFlight(f, dt) {
     const n = 8, h = dt / n;
     for (let i = 0; i < n; i++) stepPhys(f, h);
     f.t += dt;
@@ -1528,6 +1536,8 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
     }
     const speed = f.vel.length();
     if (f.contact && speed < 0.1) f.rest += dt; else f.rest = 0;
+    // al tocar el suelo ya no puede puntuar: se da por terminada enseguida, sin esperar a que ruede
+    if (f.contact === 'ground' && !f.passed) { f.gT = (f.gT || 0) + dt; if (f.gT > 0.1) return settle(f); } else f.gT = 0;
     if (f.passed && f.t - f.passedAt > 0.7) return settle(f);
     if (f.rest > 0.3 || f.t > 6 || f.pos.y < -1) settle(f);
   }
@@ -1619,9 +1629,9 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
       const rad = pressing ? Math.max(0.02, sigmaFor(mv) * 1.6) : 0.0001;
       aimBig.scale.setScalar(rad); aimBig.visible = pressing;
     } else aimGroup.visible = false;
-    if (rRing && rGoal) {
+    if (remoteRings.size) {
       const k = 1 - Math.exp(-22 * dt);
-      rRing.position.lerp(vTmp.fromArray(rGoal.p), k); rRing.quaternion.slerp(qTmp2.fromArray(rGoal.q), k);
+      remoteRings.forEach(r => { if (r.goal) { r.mesh.position.lerp(vTmp.fromArray(r.goal.p), k); r.mesh.quaternion.slerp(qTmp2.fromArray(r.goal.q), k); } });
     }
 
     const th = $('thumb');

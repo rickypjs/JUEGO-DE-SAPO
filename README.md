@@ -18,7 +18,7 @@ El récord de cada modo y dificultad se muestra en el menú y durante la partida
 La conexión es directa entre los dos aparatos (PeerJS); la salas se anuncian con el servidor público de PeerJS, así que hace falta internet.
 
 ## Cómo se juega
-Mantén pulsado sobre la torre y arrastra para apuntar. El pulso oscila: suelta cuando esté en el centro verde para que la argolla se desvíe menos.
+Mantén pulsado sobre la torre y arrastra para apuntar. El pulso oscila: suelta cuando esté en el centro verde para que la argolla se desvíe menos. No hay que esperar a que caiga la argolla: puedes lanzar la siguiente enseguida, una tras otra.
 
 ## Instalar como app
 Abre el enlace de arriba en el celular:
