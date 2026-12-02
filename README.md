@@ -6,6 +6,7 @@ Juego del sapo en 3D, hecho con three.js. Lanza argollas a la torre: agujeros de
 
 ## Modos de juego
 Clásico · A meta (1000 / 2000 / 4000, con opción «exacto») · La vuelta · Bingo de cajones · Contrarreloj · Duelo del sapo · Por parejas · Práctica.
+**Terna:** la 3.ª argolla (6.ª, 9.ª…) en el mismo sitio y en el mismo turno vale un agujero más: 3 en el 100 = 400, 3 en la ranura = 800, 3 en el sapo = 4000. En Duelo cuenta un sapo más; en La vuelta y el Bingo no aplica.
 Tres dificultades: Fácil, Normal y Experto (con viento). De 1 a 4 jugadores.
 El récord de cada modo y dificultad se muestra en el menú y durante la partida.
 
