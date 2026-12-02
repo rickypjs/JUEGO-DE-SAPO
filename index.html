@@ -190,12 +190,13 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
   <header class="top">
     <div>
       <h1>El Sapo</h1>
-      <p class="sub">Torre de argollas en 3D · 8 modos · juego en línea</p>
+      <p class="sub">Torre de argollas en 3D · 8 modos · juego en línea · v7</p>
     </div>
     <div class="tools">
       <button type="button" class="btn" id="menuBtn">Modos</button>
       <button type="button" class="btn" id="snd">Sonido: sí</button>
       <button type="button" class="btn" id="reset">Reiniciar</button>
+      <button type="button" class="btn" id="updBtn" title="Borra la copia guardada y abre la versión más nueva">Actualizar</button>
     </div>
   </header>
 
@@ -248,7 +249,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
           <p class="rule" id="modeRule"></p>
           <p class="rule rec-line" id="modeRec" hidden></p>
           <div class="menu-actions"><button type="button" class="btn primary" id="play">Jugar</button></div>
-          <p class="ver" id="ver">Versión 6 · sin sonido al lanzar</p>
+          <p class="ver" id="ver">Versión 7 · botón Actualizar</p>
         </div>
       </div>
     </section>
@@ -1592,6 +1593,16 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
   $('menuBtn').addEventListener('click', () => {
     if (G.online && G.phase !== 'menu') { if (G.phase === 'over') { if (NET.role === 'host') { netSend({ t: 'menu' }); openMenu(); } else askExit(); } else askExit(); return; }
     openMenu();
+  });
+  // botón Actualizar: borra la copia guardada en el aparato y abre la versión más nueva
+  $('updBtn').addEventListener('click', async () => {
+    if (G.online && G.phase !== 'menu' && G.phase !== 'over') { banner('Termina la partida en línea para actualizar'); return; }
+    const btn = $('updBtn'); btn.disabled = true; btn.textContent = 'Actualizando…';
+    try {
+      if ('serviceWorker' in navigator) { const rs = await navigator.serviceWorker.getRegistrations(); await Promise.all(rs.map(r => r.unregister())); }
+      if (window.caches) { const ks = await caches.keys(); await Promise.all(ks.map(k => caches.delete(k))); }
+    } catch (e) {}
+    const u = new URL(location.href); u.searchParams.set('v', String(Date.now())); location.replace(u.toString());
   });
   $('snd').addEventListener('click', () => { G.sound = !G.sound; $('snd').textContent = 'Sonido: ' + (G.sound ? 'sí' : 'no'); ensureAudio(); });
 

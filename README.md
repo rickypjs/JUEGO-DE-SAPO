@@ -28,7 +28,9 @@ Abre el enlace de arriba en el celular:
 Después de la primera vez funciona sin internet.
 
 ## Si no ves los cambios nuevos
-Abre una sola vez https://rickypjs.github.io/JUEGO-DE-SAPO/actualizar.html : borra la copia guardada en tu aparato y abre la versión nueva. Al abrir el juego, en el menú sale abajo el número de versión.
+Pulsa el botón **Actualizar** de arriba (junto a Modos, Sonido y Reiniciar): borra la copia guardada en tu aparato y abre la versión más nueva. La versión sale en el título («v7») y abajo del menú.
+
+Si tu copia es anterior a la versión 7 todavía no tiene el botón: abre una sola vez https://rickypjs.github.io/JUEGO-DE-SAPO/actualizar.html : borra la copia guardada en tu aparato y abre la versión nueva. Al abrir el juego, en el menú sale abajo el número de versión.
 
 ## Archivos
 - `index.html` — el juego completo.
