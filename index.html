@@ -190,7 +190,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
   <header class="top">
     <div>
       <h1>El Sapo</h1>
-      <p class="sub">Torre de argollas en 3D · 8 modos · juego en línea · v7</p>
+      <p class="sub">Torre de argollas en 3D · 8 modos · juego en línea · v8</p>
     </div>
     <div class="tools">
       <button type="button" class="btn" id="menuBtn">Modos</button>
@@ -249,7 +249,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
           <p class="rule" id="modeRule"></p>
           <p class="rule rec-line" id="modeRec" hidden></p>
           <div class="menu-actions"><button type="button" class="btn primary" id="play">Jugar</button></div>
-          <p class="ver" id="ver">Versión 7 · botón Actualizar</p>
+          <p class="ver" id="ver">Versión 8 · laterales más altos</p>
         </div>
       </div>
     </section>
@@ -519,6 +519,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
   ];
   const SAPO_PTS = 1000;
   // malla: 6 filas x 5 columnas; cada agujero baja al cajón de su misma fila y columna
+  const SIDE_TOP = 1.32;   // altura de las tablas laterales (hasta más o menos el agujero de 40)
   const MALLA = { z0: -0.95, z1: 0.10, dz: 1.05 / 6, r: 0.05 };
   const mallaHole = (i, j) => ({ x: -BW / 2 + (j + 0.5) * BW / CELLS, z: MALLA.z0 + (i + 0.5) * MALLA.dz });
   // el sapo, sentado en la plataforma entre la malla y el panel, con la boca abierta hacia arriba
@@ -786,7 +787,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
     const profile = (pts) => { const s = new THREE.Shape(); pts.forEach(([u, v], i) => i ? s.lineTo(u, v) : s.moveTo(u, v)); return s; };
     const body = new THREE.Mesh(new THREE.BoxGeometry(2 * HW + 0.04, 0.85, ZF - (PANEL_Z - 0.01)), black);
     body.position.set(0, 0.545, (ZF + PANEL_Z - 0.01) / 2); addT(body, 'body');
-    const cheekShape = profile([[BACK_Z, 0.10], [ZF + 0.03, 0.10], [ZF + 0.03, 1.08], [BACK_Z, 1.08], [BACK_Z, 0.10]]);
+    const cheekShape = profile([[BACK_Z, 0.10], [ZF + 0.03, 0.10], [ZF + 0.03, SIDE_TOP], [BACK_Z, SIDE_TOP], [BACK_Z, 0.10]]);
     const blue = new THREE.MeshStandardMaterial({ color: '#2a5fb0', roughness: 0.5 });
     [[-(HW + 0.02), blue], [HW + 0.05, black]].forEach(([x, mat]) => {
       const c = new THREE.Mesh(new THREE.ExtrudeGeometry(cheekShape, { depth: 0.03, bevelEnabled: false }), mat);
@@ -1457,7 +1458,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
     // laterales (de dentro hacia fuera)
     const ax = Math.abs(p.x);
     if (ax > HW + 0.015 - R_E && Math.abs(prevX) <= HW + 0.015 - R_E + 0.002 && ax < HW + 0.07 && p.z > BACK_Z && p.z < ZF + 0.03) {
-      const top = 1.08;
+      const top = SIDE_TOP;
       if (p.y < top && p.y > 0.1 && Math.sign(p.x) * v.x > 0) { bounceSound(Math.abs(v.x)); p.x = Math.sign(p.x) * (HW + 0.015 - R_E); v.x = -v.x * 0.4; f.flying = false; }
     }
 
