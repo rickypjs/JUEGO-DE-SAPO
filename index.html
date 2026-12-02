@@ -248,7 +248,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
           <p class="rule" id="modeRule"></p>
           <p class="rule rec-line" id="modeRec" hidden></p>
           <div class="menu-actions"><button type="button" class="btn primary" id="play">Jugar</button></div>
-          <p class="ver" id="ver">Versión 5 · lanzamiento seguido, sin esperar</p>
+          <p class="ver" id="ver">Versión 6 · sin sonido al lanzar</p>
         </div>
       </div>
     </section>
@@ -352,8 +352,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
     o.connect(v); v.connect(audio.destination); o.start(t); o.stop(t + d + 0.02);
   }
   function sfx(k) {
-    if (k === 'throw') tone(300, 0.12, 'triangle', 0.08);
-    else if (k === 'fin') [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.18, 'square', 0.1, i * 0.08));
+    if (k === 'fin') [523, 659, 784, 1047].forEach((f, i) => tone(f, 0.18, 'square', 0.1, i * 0.08));
     else if (k === 'hole') { tone(880, 0.12, 'triangle', 0.14); tone(1320, 0.18, 'triangle', 0.1, 0.07); }
     else if (k === 'land') { tone(520, 0.07, 'square', 0.07); tone(390, 0.09, 'square', 0.05, 0.06); }
     else tone(130, 0.16, 'square', 0.1);
@@ -1011,7 +1010,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
         if (!G.online || G.cur === G.online.me) break;
         const mesh = new THREE.Mesh(ringGeo, ringMat); mesh.castShadow = true; mesh.position.copy(P0); scene.add(mesh);
         remoteRings.set(m.id, { mesh, goal: null });
-        G.pressing = false; onFire(performance.now()); G.phase = G.turnLeft > 0 ? 'aim' : 'flying'; sfx('throw'); hud(); break;
+        G.pressing = false; onFire(performance.now()); G.phase = G.turnLeft > 0 ? 'aim' : 'flying'; hud(); break;
       }
       case 'pos': { const r = remoteRings.get(m.id); if (r) r.goal = m; break; }
       case 'rep': {
@@ -1372,7 +1371,7 @@ td:last-child{text-align:right;font-weight:800;white-space:nowrap}
     G.pressing = false; onFire(now);
     G.phase = G.turnLeft > 0 ? 'aim' : 'flying';      // si quedan argollas, ya se puede apuntar la siguiente
     if (G.online) netSend({ t: 'fire', id: f.id });
-    sfx('throw'); hud();
+    hud();
   }
 
   function screenOf(v) {
